@@ -8,7 +8,7 @@ import { CalendarView } from './components/calendar/CalendarView.tsx';
 import { SubjectsView } from './components/subjects/SubjectsView.tsx';
 import { TaskFormModal } from './components/tasks/TaskFormModal.tsx';
 
-function StudyFlowApp() {
+function StudIQApp() {
   const { addTask, updateTask } = useStudyStore();
   const [activeView, setActiveView] = useState<NavView>('dashboard');
   const [taskModalOpen, setTaskModalOpen] = useState(false);
@@ -71,7 +71,7 @@ function StudyFlowApp() {
 export function App() {
   return (
     <StudyProvider>
-      <StudyFlowApp />
+      <StudIQApp />
     </StudyProvider>
   );
 }

@@ -2,8 +2,8 @@ import type { Subject, Task } from '../types/study.ts';
 import { parseDateKey } from './date.ts';
 
 export const STORAGE_KEYS = {
-  SUBJECTS: 'studyflow.v1.subjects',
-  TASKS: 'studyflow.v1.tasks',
+  SUBJECTS: 'studiq.v1.subjects',
+  TASKS: 'studiq.v1.tasks',
 } as const;
 
 export interface StorageLike {

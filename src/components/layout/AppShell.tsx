@@ -78,7 +78,7 @@ export function AppShell({ activeView, onNavigate, onNewTask, children }: AppShe
           </div>
           <div className="min-w-0">
             <span className="block text-sm font-semibold tracking-tight text-[#f3f4f6]">
-              StudyFlow
+              StudIQ
             </span>
             <span className="block text-[11px] text-[#9ca3af]">Student Workspace</span>
           </div>
