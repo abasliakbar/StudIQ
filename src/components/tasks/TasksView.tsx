@@ -1,21 +1,29 @@
 import { useId, useMemo, useState } from 'react';
-import { CheckSquare, Plus, Search } from 'lucide-react';
+import { X } from 'lucide-react';
 import type { Task } from '../../types/study.ts';
 import { useStudyStore } from '../../hooks/useStudyStore.tsx';
 import { ConfirmDialog } from '../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../ui/EmptyState.tsx';
-import { TaskRow } from './TaskRow.tsx';
+import { LoadingState } from '../ui/LoadingState.tsx';
+import { TaskItem } from './TaskItem.tsx';
 
 type StatusFilter = 'all' | 'active' | 'completed';
 
 interface TasksViewProps {
+  searchQuery: string;
+  onSearchChange: (value: string) => void;
   onNewTask: () => void;
   onEditTask: (task: Task) => void;
 }
 
-export function TasksView({ onNewTask, onEditTask }: TasksViewProps) {
-  const { tasks, subjects, subjectMap, todayKey, toggleTask, deleteTask } = useStudyStore();
-  const [query, setQuery] = useState('');
+export function TasksView({
+  searchQuery,
+  onSearchChange,
+  onNewTask,
+  onEditTask,
+}: TasksViewProps) {
+  const { tasks, subjects, subjectMap, isLoading, todayKey, toggleTask, deleteTask } =
+    useStudyStore();
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [subjectFilter, setSubjectFilter] = useState<string>('all');
   const [deletingTask, setDeletingTask] = useState<Task | null>(null);
@@ -24,7 +32,7 @@ export function TasksView({ onNewTask, onEditTask }: TasksViewProps) {
   const subjectFilterId = useId();
 
   const filteredTasks = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
+    const normalizedQuery = searchQuery.trim().toLowerCase();
 
     return tasks
       .filter((task) => {
@@ -55,108 +63,119 @@ export function TasksView({ onNewTask, onEditTask }: TasksViewProps) {
         }
         return (b.completedDate ?? '').localeCompare(a.completedDate ?? '');
       });
-  }, [tasks, statusFilter, subjectFilter, query, subjectMap]);
+  }, [tasks, statusFilter, subjectFilter, searchQuery, subjectMap]);
 
+  if (isLoading) {
+    return <LoadingState rows={4} label="Loading tasks..." />;
+  }
+
+  const activeCount = tasks.filter((t) => !t.completed).length;
+  const completedCount = tasks.length - activeCount;
   const hasActiveFilters =
-    query.trim().length > 0 || statusFilter !== 'all' || subjectFilter !== 'all';
+    searchQuery.trim().length > 0 || statusFilter !== 'all' || subjectFilter !== 'all';
 
   return (
-    <div className="space-y-4">
-      {/* Toolbar */}
-      <div className="flex flex-col gap-3 rounded-xl border border-[#262a33] bg-[#121418] p-3.5 sm:flex-row sm:items-center sm:justify-between">
-        <search className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
-            <label htmlFor={searchId} className="visually-hidden">
-              Search tasks
-            </label>
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#6b7280]"
-              aria-hidden="true"
-            />
-            <input
-              id={searchId}
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search tasks..."
-              className="min-h-10 w-full rounded-lg border border-[#262a33] bg-[#0e1014] pl-9 pr-3 text-base text-[#f3f4f6] placeholder:text-[#6b7280] sm:text-sm"
-            />
-          </div>
+    <div>
+      <header className="pb-8 pt-2">
+        <div className="qf-caption">Workspace</div>
+        <h1 className="mt-2 text-[28px] font-medium leading-[36px] tracking-[-0.015em] text-[var(--text-primary)]">
+          Tasks
+        </h1>
+        <p className="mt-1.5 text-[var(--text-sage)]">
+          {tasks.length === 0
+            ? 'All assignments, readings, and study milestones in one place.'
+            : `${activeCount} active · ${completedCount} completed.`}
+        </p>
+      </header>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <div
-              role="group"
-              aria-label="Filter by status"
-              className="inline-flex rounded-lg border border-[#262a33] bg-[#0e1014] p-0.5"
+      {/* Filter Bar */}
+      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative flex-1 sm:max-w-xs" role="search">
+          <label htmlFor={searchId} className="visually-hidden">
+            Filter tasks
+          </label>
+          <input
+            id={searchId}
+            type="search"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="Filter by title, notes, or subject"
+            className="qf-inp !h-10 pr-8"
+          />
+          {searchQuery ? (
+            <button
+              type="button"
+              onClick={() => onSearchChange('')}
+              aria-label="Clear filter"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-[var(--text-sage)] hover:text-[var(--text-primary)]"
             >
-              {(['all', 'active', 'completed'] as const).map((status) => (
-                <button
-                  key={status}
-                  type="button"
-                  onClick={() => setStatusFilter(status)}
-                  aria-pressed={statusFilter === status}
-                  className={`min-h-8 rounded-md px-2.5 py-1 text-xs font-medium capitalize transition-colors ${
-                    statusFilter === status
-                      ? 'bg-[#1e222a] text-[#f3f4f6]'
-                      : 'text-[#9ca3af] hover:text-[#e5e7eb]'
-                  }`}
-                >
-                  {status}
-                </button>
-              ))}
-            </div>
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
 
-            <div>
-              <label htmlFor={subjectFilterId} className="visually-hidden">
-                Filter by subject
-              </label>
-              <select
-                id={subjectFilterId}
-                value={subjectFilter}
-                onChange={(e) => setSubjectFilter(e.target.value)}
-                className="min-h-9 rounded-lg border border-[#262a33] bg-[#0e1014] px-2.5 py-1.5 text-xs text-[#e5e7eb]"
+        <div className="flex flex-wrap items-center gap-3">
+          <div
+            role="group"
+            aria-label="Filter by status"
+            className="inline-flex rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1"
+          >
+            {(['all', 'active', 'completed'] as const).map((status) => (
+              <button
+                key={status}
+                type="button"
+                onClick={() => setStatusFilter(status)}
+                aria-pressed={statusFilter === status}
+                className={`h-8 rounded-[6px] px-3 text-[13px] capitalize transition-colors duration-150 ${
+                  statusFilter === status
+                    ? 'bg-[var(--bg-raised)] text-[var(--text-primary)]'
+                    : 'text-[var(--text-sage)] hover:text-[var(--text-primary)]'
+                }`}
               >
-                <option value="all">All subjects</option>
-                <option value="unassigned">General (no subject)</option>
-                {subjects.map((subject) => (
-                  <option key={subject.id} value={subject.id}>
-                    {subject.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+                {status}
+              </button>
+            ))}
           </div>
-        </search>
 
-        <button
-          type="button"
-          onClick={onNewTask}
-          className="inline-flex min-h-10 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-indigo-500"
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>Add Task</span>
-        </button>
+          <div>
+            <label htmlFor={subjectFilterId} className="visually-hidden">
+              Filter by subject
+            </label>
+            <select
+              id={subjectFilterId}
+              value={subjectFilter}
+              onChange={(e) => setSubjectFilter(e.target.value)}
+              className="qf-inp !h-10 !w-auto min-w-[140px]"
+            >
+              <option value="all">All subjects</option>
+              <option value="unassigned">General</option>
+              {subjects.map((subject) => (
+                <option key={subject.id} value={subject.id}>
+                  {subject.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
       </div>
 
       {/* Results */}
       {tasks.length === 0 ? (
         <EmptyState
-          icon={CheckSquare}
-          title="No tasks created yet"
-          description="Add your first study task, assign a subject, and set a due date to start tracking your progress."
-          actionLabel="Create your first task"
+          title="No tasks yet"
+          description="Add your first study task to start tracking deadlines and progress."
+          actionLabel="New task"
           onAction={onNewTask}
         />
       ) : filteredTasks.length === 0 ? (
         <EmptyState
-          icon={Search}
           title="No matching tasks"
-          description="Try clearing your search or switching the status and subject filters."
+          description="Clear your search or adjust the status and subject filters."
           actionLabel={hasActiveFilters ? 'Clear filters' : undefined}
           onAction={
             hasActiveFilters
               ? () => {
-                  setQuery('');
+                  onSearchChange('');
                   setStatusFilter('all');
                   setSubjectFilter('all');
                 }
@@ -164,10 +183,10 @@ export function TasksView({ onNewTask, onEditTask }: TasksViewProps) {
           }
         />
       ) : (
-        <ul className="space-y-2">
+        <ul className="divide-y divide-[var(--border-hairline)] border-t border-b border-[var(--border-hairline)]">
           {filteredTasks.map((task) => (
             <li key={task.id}>
-              <TaskRow
+              <TaskItem
                 task={task}
                 subject={task.subjectId ? subjectMap[task.subjectId] : undefined}
                 todayKey={todayKey}

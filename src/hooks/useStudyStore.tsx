@@ -7,15 +7,15 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { Subject, Task } from '../types/study.ts';
-import { calculateCurrentStreak, getTodayKey } from '../utils/date.ts';
+import type { Subject, Task, UserProfile } from '../types/study.ts';
+import { localStudyRepository } from '../services/dataClient.ts';
 import {
-  readSubjects,
-  readTasks,
-  STORAGE_KEYS,
-  writeSubjects,
-  writeTasks,
-} from '../utils/storage.ts';
+  addDays,
+  calculateCurrentStreak,
+  formatDisplayDate,
+  getTodayKey,
+} from '../utils/date.ts';
+import { DEFAULT_PROFILE, STORAGE_KEYS } from '../utils/storage.ts';
 
 export interface SubjectInput {
   name: string;
@@ -29,18 +29,35 @@ export interface TaskInput {
   dueDate: string | null;
 }
 
+export interface WeeklyDayActivity {
+  dateKey: string;
+  label: string;
+  count: number;
+}
+
+export interface WeeklySummary {
+  days: WeeklyDayActivity[];
+  completedCount: number;
+  activeDaysCount: number;
+  goal: number;
+}
+
 interface StudyStoreValue {
   subjects: Subject[];
   tasks: Task[];
+  profile: UserProfile;
+  isLoading: boolean;
   todayKey: string;
   subjectMap: Record<string, Subject>;
   todayTasks: Task[];
   overdueTasks: Task[];
+  upcomingTasks: Task[];
   completedTasks: Task[];
   completedTodayCount: number;
   totalCompletedCount: number;
   currentStreak: number;
   activityByDate: Record<string, number>;
+  weeklySummary: WeeklySummary;
   addSubject: (input: SubjectInput) => Subject;
   updateSubject: (id: string, input: SubjectInput) => void;
   deleteSubject: (id: string) => void;
@@ -48,6 +65,8 @@ interface StudyStoreValue {
   updateTask: (id: string, input: TaskInput) => void;
   toggleTask: (id: string) => void;
   deleteTask: (id: string) => void;
+  updateProfile: (next: Partial<UserProfile>) => void;
+  clearWorkspace: () => void;
 }
 
 const StudyStoreContext = createContext<StudyStoreValue | null>(null);
@@ -60,9 +79,11 @@ function createId(): string {
 }
 
 export function StudyProvider({ children }: { children: ReactNode }) {
-  const [subjects, setSubjects] = useState<Subject[]>(() => readSubjects());
-  const [tasks, setTasks] = useState<Task[]>(() => readTasks());
+  const [subjects, setSubjects] = useState<Subject[]>(() => localStudyRepository.loadSubjects());
+  const [tasks, setTasks] = useState<Task[]>(() => localStudyRepository.loadTasks());
+  const [profile, setProfile] = useState<UserProfile>(() => localStudyRepository.loadProfile());
   const [todayKey, setTodayKey] = useState<string>(() => getTodayKey());
+  const isLoading = false;
 
   // Refresh todayKey on window focus or minute tick so midnight rollovers stay accurate
   useEffect(() => {
@@ -82,9 +103,11 @@ export function StudyProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const handleStorage = (event: StorageEvent) => {
       if (event.key === STORAGE_KEYS.SUBJECTS) {
-        setSubjects(readSubjects());
+        setSubjects(localStudyRepository.loadSubjects());
       } else if (event.key === STORAGE_KEYS.TASKS) {
-        setTasks(readTasks());
+        setTasks(localStudyRepository.loadTasks());
+      } else if (event.key === STORAGE_KEYS.PROFILE) {
+        setProfile(localStudyRepository.loadProfile());
       }
     };
     window.addEventListener('storage', handleStorage);
@@ -92,12 +115,16 @@ export function StudyProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    writeSubjects(subjects);
+    localStudyRepository.saveSubjects(subjects);
   }, [subjects]);
 
   useEffect(() => {
-    writeTasks(tasks);
+    localStudyRepository.saveTasks(tasks);
   }, [tasks]);
+
+  useEffect(() => {
+    localStudyRepository.saveProfile(profile);
+  }, [profile]);
 
   const addSubject = useCallback((input: SubjectInput): Subject => {
     const created: Subject = {
@@ -178,6 +205,33 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     setTasks((prev) => prev.filter((task) => task.id !== id));
   }, []);
 
+  const updateProfile = useCallback((next: Partial<UserProfile>) => {
+    setProfile((prev) => ({
+      ...prev,
+      ...next,
+      displayName:
+        next.displayName !== undefined
+          ? next.displayName.trim() || DEFAULT_PROFILE.displayName
+          : prev.displayName,
+      email: next.email !== undefined ? next.email.trim() : prev.email,
+      academicFocus:
+        next.academicFocus !== undefined
+          ? next.academicFocus.trim() || DEFAULT_PROFILE.academicFocus
+          : prev.academicFocus,
+      weeklyGoal:
+        next.weeklyGoal !== undefined
+          ? Math.min(100, Math.max(1, Math.round(next.weeklyGoal)))
+          : prev.weeklyGoal,
+    }));
+  }, []);
+
+  const clearWorkspace = useCallback(() => {
+    localStudyRepository.clearWorkspace();
+    setSubjects([]);
+    setTasks([]);
+    setProfile(DEFAULT_PROFILE);
+  }, []);
+
   const subjectMap = useMemo(() => {
     const map: Record<string, Subject> = {};
     for (const subject of subjects) {
@@ -209,6 +263,14 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     [tasks, todayKey],
   );
 
+  const upcomingTasks = useMemo(
+    () =>
+      tasks
+        .filter((task) => !task.completed && task.dueDate !== null && task.dueDate > todayKey)
+        .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? '')),
+    [tasks, todayKey],
+  );
+
   const completedTasks = useMemo(
     () =>
       tasks
@@ -224,19 +286,46 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     [activityByDate, todayKey],
   );
 
+  const weeklySummary = useMemo<WeeklySummary>(() => {
+    const days: WeeklyDayActivity[] = [];
+    let completedCount = 0;
+    let activeDaysCount = 0;
+    for (let offset = -6; offset <= 0; offset += 1) {
+      const dateKey = addDays(todayKey, offset);
+      const count = activityByDate[dateKey] ?? 0;
+      completedCount += count;
+      if (count > 0) activeDaysCount += 1;
+      days.push({
+        dateKey,
+        label: formatDisplayDate(dateKey, { weekday: 'short' }),
+        count,
+      });
+    }
+    return {
+      days,
+      completedCount,
+      activeDaysCount,
+      goal: profile.weeklyGoal,
+    };
+  }, [activityByDate, todayKey, profile.weeklyGoal]);
+
   const value = useMemo<StudyStoreValue>(
     () => ({
       subjects,
       tasks,
+      profile,
+      isLoading,
       todayKey,
       subjectMap,
       todayTasks,
       overdueTasks,
+      upcomingTasks,
       completedTasks,
       completedTodayCount,
       totalCompletedCount,
       currentStreak,
       activityByDate,
+      weeklySummary,
       addSubject,
       updateSubject,
       deleteSubject,
@@ -244,19 +333,25 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       updateTask,
       toggleTask,
       deleteTask,
+      updateProfile,
+      clearWorkspace,
     }),
     [
       subjects,
       tasks,
+      profile,
+      isLoading,
       todayKey,
       subjectMap,
       todayTasks,
       overdueTasks,
+      upcomingTasks,
       completedTasks,
       completedTodayCount,
       totalCompletedCount,
       currentStreak,
       activityByDate,
+      weeklySummary,
       addSubject,
       updateSubject,
       deleteSubject,
@@ -264,6 +359,8 @@ export function StudyProvider({ children }: { children: ReactNode }) {
       updateTask,
       toggleTask,
       deleteTask,
+      updateProfile,
+      clearWorkspace,
     ],
   );
 

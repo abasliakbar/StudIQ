@@ -147,15 +147,15 @@ export function Modal({
       aria-labelledby={titleId}
       aria-describedby={description ? descId : undefined}
       {...({ closedby: 'any' } as Record<string, unknown>)}
-      className={`sf-dialog m-auto w-[calc(100%-2rem)] ${maxWidthClass} rounded-xl border border-[#262a33] bg-[#121418] p-0 text-[#f3f4f6] shadow-2xl shadow-black/70`}
+      className={`sf-dialog m-auto w-[calc(100%-2rem)] ${maxWidthClass} rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-raised)] p-0 text-[var(--text-primary)] shadow-[var(--shadow-popover)]`}
     >
-      <div className="flex items-start justify-between gap-4 border-b border-[#262a33] px-5 py-4">
+      <div className="flex items-start justify-between gap-4 border-b border-[var(--border-hairline)] px-6 py-4">
         <div className="min-w-0">
-          <h1 id={titleId} className="text-base font-semibold tracking-tight text-[#f3f4f6]">
+          <h1 id={titleId} className="text-[16px] font-medium leading-6 tracking-tight text-[var(--text-primary)]">
             {title}
           </h1>
           {description ? (
-            <p id={descId} className="mt-1 text-xs text-[#9ca3af]">
+            <p id={descId} className="mt-1 text-[13px] leading-5 text-[var(--text-sage)]">
               {description}
             </p>
           ) : null}
@@ -164,12 +164,12 @@ export function Modal({
           type="button"
           onClick={() => void closeAnimated()}
           aria-label={`Close ${title}`}
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#9ca3af] transition-colors hover:bg-[#1e222a] hover:text-[#f3f4f6]"
+          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-[var(--text-sage)] transition-colors duration-150 hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
-      <div className="p-5">{children}</div>
+      <div className="p-6">{children}</div>
     </dialog>
   );
 }

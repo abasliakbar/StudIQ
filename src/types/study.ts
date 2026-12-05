@@ -16,7 +16,22 @@ export interface Task {
   createdAt: string;
 }
 
-export type NavView = 'dashboard' | 'tasks' | 'calendar' | 'subjects';
+export interface UserProfile {
+  displayName: string;
+  email: string;
+  academicFocus: string;
+  weeklyGoal: number;
+}
+
+export type NavView =
+  | 'dashboard'
+  | 'subjects'
+  | 'tasks'
+  | 'calendar'
+  | 'activity'
+  | 'settings';
+
+export type AuthScreen = 'sign-in' | 'sign-up' | 'forgot-password';
 
 export interface SubjectColorPreset {
   name: string;
@@ -24,12 +39,12 @@ export interface SubjectColorPreset {
 }
 
 export const SUBJECT_COLOR_PRESETS: readonly SubjectColorPreset[] = [
-  { name: 'Indigo', hex: '#6366f1' },
-  { name: 'Emerald', hex: '#10b981' },
-  { name: 'Sky', hex: '#0ea5e9' },
-  { name: 'Amber', hex: '#f59e0b' },
-  { name: 'Rose', hex: '#f43f5e' },
-  { name: 'Violet', hex: '#8b5cf6' },
-  { name: 'Teal', hex: '#14b8a6' },
-  { name: 'Orange', hex: '#f97316' },
+  { name: 'Mint', hex: '#B6D7C5' },
+  { name: 'Amber', hex: '#D6B47A' },
+  { name: 'Sage', hex: '#8EA89A' },
+  { name: 'Moss', hex: '#7FA68A' },
+  { name: 'Slate', hex: '#8CA3B0' },
+  { name: 'Terracotta', hex: '#C98A78' },
+  { name: 'Ochre', hex: '#C4A66A' },
+  { name: 'Eucalyptus', hex: '#667970' },
 ] as const;

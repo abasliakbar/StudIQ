@@ -4,31 +4,42 @@ import { formatDisplayDate, getHeatmapGrid } from '../../utils/date.ts';
 interface ActivityHeatmapProps {
   activityByDate: Record<string, number>;
   todayKey: string;
+  weeksCount?: number;
+  title?: string;
 }
 
-function getLevel(count: number): 0 | 1 | 2 | 3 | 4 {
+type HeatmapLevel = 0 | 1 | 2 | 3 | 4 | 5;
+
+function getLevel(count: number): HeatmapLevel {
   if (count <= 0) return 0;
   if (count === 1) return 1;
   if (count === 2) return 2;
-  if (count <= 4) return 3;
-  return 4;
+  if (count === 3) return 3;
+  if (count === 4) return 4;
+  return 5;
 }
 
-const LEVEL_CLASSES: Record<0 | 1 | 2 | 3 | 4, string> = {
-  0: 'bg-[#161b22] border-[#262a33] hover:border-[#4b5563]',
-  1: 'bg-[#0e4429] border-[#166534] hover:border-emerald-400',
-  2: 'bg-[#006d32] border-[#15803d] hover:border-emerald-300',
-  3: 'bg-[#26a641] border-[#22c55e] hover:border-emerald-200',
-  4: 'bg-[#39d353] border-[#4ade80] hover:border-white',
+const LEVEL_COLORS: Record<HeatmapLevel, string> = {
+  0: '#222A27',
+  1: '#2f3d37',
+  2: '#3f4b45',
+  3: '#667970',
+  4: '#8ea89a',
+  5: '#B6D7C5',
 };
 
-const DAY_LABELS = ['', 'Mon', '', 'Wed', '', 'Fri', ''];
+const DAY_LABELS = ['', 'Mon', '', 'Wed', '', 'Fri', ''] as const;
 
-export function ActivityHeatmap({ activityByDate, todayKey }: ActivityHeatmapProps) {
+export function ActivityHeatmap({
+  activityByDate,
+  todayKey,
+  weeksCount = 26,
+  title,
+}: ActivityHeatmapProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [inspectedKey, setInspectedKey] = useState<string>(todayKey);
 
-  const grid = useMemo(() => getHeatmapGrid(todayKey, 53), [todayKey]);
+  const grid = useMemo(() => getHeatmapGrid(todayKey, weeksCount), [todayKey, weeksCount]);
 
   const totalInWindow = useMemo(() => {
     let total = 0;
@@ -46,13 +57,12 @@ export function ActivityHeatmap({ activityByDate, todayKey }: ActivityHeatmapPro
     setInspectedKey(todayKey);
   }, [todayKey]);
 
-  // Scroll horizontally to the latest week on mobile/narrow viewports
   useEffect(() => {
     const el = scrollRef.current;
     if (el) {
       el.scrollLeft = el.scrollWidth;
     }
-  }, []);
+  }, [weeksCount]);
 
   const inspectedCount = activityByDate[inspectedKey] ?? 0;
   const inspectedLabel = formatDisplayDate(inspectedKey, {
@@ -70,51 +80,42 @@ export function ActivityHeatmap({ activityByDate, todayKey }: ActivityHeatmapPro
     return map;
   }, [grid.monthLabels]);
 
-  return (
-    <section
-      aria-labelledby="activity-heatmap-heading"
-      className="rounded-xl border border-[#262a33] bg-[#121418] p-4 sm:p-5"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 id="activity-heatmap-heading" className="text-sm font-semibold text-[#f3f4f6]">
-            Study Activity
-          </h2>
-          <p className="mt-0.5 text-xs text-[#9ca3af] tabular-nums">
-            {totalInWindow === 0
-              ? 'No completed tasks recorded in the last 12 months'
-              : `${totalInWindow} ${
-                  totalInWindow === 1 ? 'task' : 'tasks'
-                } completed in the last 12 months`}
-          </p>
-        </div>
+  const headingText = title ?? `Study activity, last ${weeksCount} weeks`;
 
-        <div className="flex items-center gap-1.5 text-[11px] text-[#9ca3af]" aria-hidden="true">
+  return (
+    <section aria-labelledby="activity-heatmap-heading">
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
+        <h2 id="activity-heatmap-heading" className="qf-caption">
+          {headingText}
+        </h2>
+
+        <div
+          className="flex items-center gap-1.5 text-[12px] text-[var(--text-sage)]"
+          aria-hidden="true"
+        >
           <span>Less</span>
-          {([0, 1, 2, 3, 4] as const).map((level) => (
+          {([0, 1, 2, 3, 4, 5] as const).map((level) => (
             <span
               key={level}
-              className={`h-3 w-3 rounded-[3px] border ${LEVEL_CLASSES[level]}`}
+              className="h-3 w-3 rounded-[3px]"
+              style={{ backgroundColor: LEVEL_COLORS[level] }}
             />
           ))}
           <span>More</span>
         </div>
       </div>
 
-      <div
-        ref={scrollRef}
-        className="mt-4 overflow-x-auto pb-1 [scrollbar-gutter:stable]"
-      >
+      <div ref={scrollRef} className="overflow-x-auto pb-1 [scrollbar-gutter:stable]">
         <div className="inline-block min-w-max">
           {/* Month labels row */}
           <div className="mb-1.5 flex items-center pl-8">
-            <div className="flex gap-[3px]">
+            <div className="flex gap-1">
               {grid.weeks.map((_, colIdx) => {
                 const label = monthByCol.get(colIdx);
                 return (
-                  <div key={colIdx} className="relative h-4 w-[13px]">
+                  <div key={colIdx} className="relative h-4 w-[14px]">
                     {label ? (
-                      <span className="absolute left-0 top-0 whitespace-nowrap text-[10px] font-medium text-[#9ca3af]">
+                      <span className="absolute left-0 top-0 whitespace-nowrap text-[11px] font-normal text-[var(--text-sage)]">
                         {label}
                       </span>
                     ) : null}
@@ -124,29 +125,33 @@ export function ActivityHeatmap({ activityByDate, todayKey }: ActivityHeatmapPro
             </div>
           </div>
 
-          {/* Day labels + 53-week columns */}
+          {/* Day labels + week columns */}
           <div className="flex items-start">
             <div
-              className="mr-2 grid grid-rows-7 gap-[3px] text-[10px] leading-[13px] text-[#9ca3af]"
+              className="mr-2 grid grid-rows-7 gap-1 text-[11px] leading-[14px] text-[var(--text-sage)]"
               aria-hidden="true"
             >
               {DAY_LABELS.map((dayLabel, idx) => (
-                <span key={idx} className="h-[13px] w-6 text-right">
+                <span key={idx} className="h-[14px] w-6 text-right">
                   {dayLabel}
                 </span>
               ))}
             </div>
 
-            <div className="flex gap-[3px]" role="grid" aria-label="12-month study activity heatmap">
+            <div
+              className="flex gap-1"
+              role="grid"
+              aria-label={`Study activity heatmap for last ${weeksCount} weeks`}
+            >
               {grid.weeks.map((week, weekIdx) => (
-                <div key={weekIdx} role="row" className="grid grid-rows-7 gap-[3px]">
+                <div key={weekIdx} role="row" className="grid grid-rows-7 gap-1">
                   {week.map((cell) => {
                     if (cell.isFuture) {
                       return (
                         <span
                           key={cell.dateKey}
                           aria-hidden="true"
-                          className="h-[13px] w-[13px]"
+                          className="h-[14px] w-[14px]"
                         />
                       );
                     }
@@ -171,14 +176,13 @@ export function ActivityHeatmap({ activityByDate, todayKey }: ActivityHeatmapPro
                         onMouseEnter={() => setInspectedKey(cell.dateKey)}
                         onFocus={() => setInspectedKey(cell.dateKey)}
                         onClick={() => setInspectedKey(cell.dateKey)}
-                        className={`h-[13px] w-[13px] rounded-[3px] border transition-colors ${
-                          LEVEL_CLASSES[level]
-                        } ${
+                        style={{ backgroundColor: LEVEL_COLORS[level] }}
+                        className={`h-[14px] w-[14px] rounded-[3px] transition-opacity duration-150 hover:opacity-85 ${
                           isSelected
-                            ? 'ring-1 ring-indigo-400 ring-offset-1 ring-offset-[#121418]'
+                            ? 'ring-1 ring-[var(--accent-mint)] ring-offset-1 ring-offset-[var(--bg-ground)]'
                             : isToday
-                              ? 'ring-1 ring-[#6b7280]'
-                              : ''
+                            ? 'ring-1 ring-[var(--text-sage)]'
+                            : ''
                         }`}
                       />
                     );
@@ -191,21 +195,21 @@ export function ActivityHeatmap({ activityByDate, todayKey }: ActivityHeatmapPro
       </div>
 
       {/* Accessible cell inspector readout */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#20242d] pt-3 text-xs">
-        <p className="text-[#d1d5db]" aria-live="polite">
-          <span className="font-medium text-[#f3f4f6]">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3 text-[13px]">
+        <p className="text-[var(--text-sage)]" aria-live="polite">
+          <span className="font-medium text-[var(--text-primary)]">
             {inspectedCount === 0
               ? 'No tasks completed'
               : `${inspectedCount} ${inspectedCount === 1 ? 'task' : 'tasks'} completed`}
           </span>{' '}
-          <span className="text-[#9ca3af]">on {inspectedLabel}</span>
+          on {inspectedLabel}
         </p>
 
-        {totalInWindow === 0 ? (
-          <span className="text-[11px] text-[#9ca3af]">
-            Complete a task to record real study activity
-          </span>
-        ) : null}
+        <span className="text-[12px] text-[var(--text-sage)]">
+          {totalInWindow === 0
+            ? 'Complete a task to record study activity'
+            : `${totalInWindow} ${totalInWindow === 1 ? 'task' : 'tasks'} in window`}
+        </span>
       </div>
     </section>
   );

@@ -2,22 +2,61 @@
 
 :root {
   color-scheme: dark;
-  --bg-canvas: #0b0c0e;
-  --bg-surface: #121418;
-  --bg-elevated: #181b21;
-  --bg-hover: #1e222a;
-  --border-subtle: #262a33;
-  --border-strong: #363c48;
-  --text-primary: #f3f4f6;
-  --text-secondary: #9ca3af;
-  --text-muted: #6b7280;
-  --accent-primary: #6366f1;
-  --accent-emerald: #10b981;
-  --scrollbar-track: #121418;
-  --scrollbar-thumb: #363c48;
+
+  /* StudIQ — Quiet Focus Palette */
+  --bg-ground: #171C1B;
+  --bg-surface: #1D2421;
+  --bg-raised: #222A27;
+
+  /* Legacy-compatible semantic surface aliases */
+  --bg-canvas: var(--bg-ground);
+  --bg-sidebar: var(--bg-ground);
+  --bg-elevated: var(--bg-raised);
+  --bg-hover: var(--bg-raised);
+  --bg-active: var(--bg-raised);
+
+  /* Hairline Borders (1px, never thicker) */
+  --border-hairline: #303A35;
+  --border-subtle: #303A35;
+  --border-default: #303A35;
+  --border-strong: #4a5750;
+
+  /* Text Hierarchy */
+  --text-ivory: #F0EFE8;
+  --text-sage: #98A49D;
+  --text-primary: #F0EFE8;
+  --text-secondary: #98A49D;
+  --text-muted: #98A49D;
+
+  /* Accents: Mint for progress/primary action, Amber for deadlines only */
+  --accent-mint: #B6D7C5;
+  --accent-mint-hover: #c6e2d3;
+  --accent-amber: #D6B47A;
+  --accent-subtle: rgb(182 215 197 / 0.12);
+  --accent-border: rgb(182 215 197 / 0.32);
+
+  /* Semantic Status */
+  --status-success: #B6D7C5;
+  --status-success-subtle: rgb(182 215 197 / 0.12);
+  --status-success-border: rgb(182 215 197 / 0.3);
+
+  --status-warning: #D6B47A;
+  --status-warning-subtle: rgb(214 180 122 / 0.12);
+  --status-warning-border: rgb(214 180 122 / 0.35);
+
+  --status-danger: #d98282;
+  --status-danger-subtle: rgb(217 130 130 / 0.12);
+  --status-danger-border: rgb(217 130 130 / 0.35);
+
+  /* Elevation: shadow only on popovers & modals */
+  --shadow-popover: 0 8px 24px rgba(0, 0, 0, 0.28);
+
+  /* Scrollbars */
+  --scrollbar-track: #171C1B;
+  --scrollbar-thumb: #303A35;
 
   scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
-  accent-color: var(--accent-primary);
+  accent-color: var(--accent-mint);
 }
 
 @supports not (scrollbar-color: auto) {
@@ -37,23 +76,88 @@
 
 html,
 body {
-  background-color: var(--bg-canvas);
+  background-color: var(--bg-ground);
   color: var(--text-primary);
-  font-family:
-    Inter,
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    Roboto,
-    sans-serif;
+  font-family: 'Geist', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 14px;
+  line-height: 22px;
+  font-variant-numeric: tabular-nums;
   min-block-size: 100dvh;
 }
 
-/* Accessible focus rings (WCAG 2.4.7 / 1.4.11 >= 3:1 contrast) */
+/* Quiet Focus Typography Helpers */
+.qf-caption {
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-sage);
+  font-weight: 500;
+}
+
+/* Quiet Focus Buttons & Inputs */
+.qf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 18px;
+  border-radius: 8px;
+  border: 1px solid var(--border-hairline);
+  background: transparent;
+  color: var(--text-ivory);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out, opacity 150ms ease-out;
+}
+
+.qf-btn:hover:not(:disabled) {
+  background: var(--bg-raised);
+}
+
+.qf-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.qf-btn-primary {
+  background: var(--accent-mint);
+  border-color: var(--accent-mint);
+  color: #171C1B;
+}
+
+.qf-btn-primary:hover:not(:disabled) {
+  background: var(--accent-mint-hover);
+  border-color: var(--accent-mint-hover);
+}
+
+.qf-inp {
+  height: 44px;
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+  color: var(--text-ivory);
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 400;
+  transition: border-color 150ms ease-out, background-color 150ms ease-out;
+}
+
+.qf-inp::placeholder {
+  color: var(--text-sage);
+}
+
+.qf-inp:focus {
+  outline: 2px solid var(--accent-mint);
+  outline-offset: 1px;
+}
+
+/* Accessible focus rings */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid #818cf8;
+  outline: 2px solid var(--accent-mint);
   outline-offset: 2px;
 }
 
@@ -70,7 +174,7 @@ body {
   white-space: nowrap !important;
 }
 
-/* Prevent page scroll chaining under modal dialogs (Modern Web Guidance) */
+/* Prevent page scroll chaining under modal dialogs */
 dialog:modal {
   overscroll-behavior: contain;
 }
@@ -78,26 +182,19 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background-color: rgb(5 6 8 / 0);
-  backdrop-filter: blur(4px);
+  background-color: rgba(10, 14, 13, 0);
   transition-property: background-color, display, overlay;
-  transition-duration: 0.2s;
+  transition-duration: 150ms;
   transition-timing-function: ease-out;
   transition-behavior: allow-discrete;
 }
 
 dialog.sf-dialog {
   opacity: 0;
-  transition-property: opacity, transform, display, overlay;
-  transition-duration: 0.2s;
-  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  transition-property: opacity, display, overlay;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
   transition-behavior: allow-discrete;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  dialog.sf-dialog {
-    transform: translateY(8px) scale(0.97);
-  }
 }
 
 :is(dialog.sf-dialog[open]):where(:not([data-closing])) {
@@ -110,24 +207,13 @@ dialog.sf-dialog {
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  :is(dialog.sf-dialog[open]):where(:not([data-closing])) {
-    transform: translateY(0) scale(1);
-  }
-  :is(dialog.sf-dialog[open]):where(:not([data-closing])) {
-    @starting-style {
-      transform: translateY(8px) scale(0.97);
-    }
-  }
-}
-
 :is(dialog.sf-dialog[open]):where(:not([data-closing]))::backdrop {
-  background-color: rgb(5 6 8 / 0.72);
+  background-color: rgba(10, 14, 13, 0.72);
 }
 
 :is(dialog.sf-dialog[open]):where(:not([data-closing]))::backdrop {
   @starting-style {
-    background-color: rgb(5 6 8 / 0);
+    background-color: rgba(10, 14, 13, 0);
   }
 }
 
@@ -138,21 +224,19 @@ dialog.sf-dialog {
   }
 }
 
-/* Subtle view transition entrance */
+/* Subtle 150ms opacity entrance (motion: 150ms ease-out, opacity and colour only) */
 @media (prefers-reduced-motion: no-preference) {
-  @keyframes sf-fade-up {
+  @keyframes qf-fade-in {
     from {
       opacity: 0;
-      transform: translateY(6px);
     }
     to {
       opacity: 1;
-      transform: translateY(0);
     }
   }
 
   .sf-view-enter {
-    animation: sf-fade-up 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    animation: qf-fade-in 150ms ease-out;
   }
 }
 
@@ -160,5 +244,5 @@ dialog.sf-dialog {
 input:user-invalid,
 select:user-invalid,
 textarea:user-invalid {
-  border-color: #f43f5e;
+  border-color: var(--status-danger);
 }

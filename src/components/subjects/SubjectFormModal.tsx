@@ -2,6 +2,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import { Check } from 'lucide-react';
 import { SUBJECT_COLOR_PRESETS, type Subject } from '../../types/study.ts';
 import type { SubjectInput } from '../../hooks/useStudyStore.tsx';
+import { TextField } from '../ui/FormField.tsx';
 import { Modal } from '../ui/Modal.tsx';
 import { SubjectBadge } from '../ui/SubjectBadge.tsx';
 
@@ -23,8 +24,6 @@ export function SubjectFormModal({
   const [touched, setTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const nameId = useId();
-  const errorId = useId();
   const customColorId = useId();
 
   useEffect(() => {
@@ -74,41 +73,29 @@ export function SubjectFormModal({
       description="Assign a name and color to organize related study tasks."
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        <div>
-          <label htmlFor={nameId} className="block text-xs font-medium text-[#d1d5db]">
-            Subject name <span aria-hidden="true" className="text-rose-400">*</span>
-          </label>
-          <input
-            id={nameId}
-            name="subjectName"
-            type="text"
-            required
-            maxLength={48}
-            autoFocus
-            value={name}
-            onChange={(e) => {
-              const next = e.target.value;
-              setName(next);
-              if (error) setError(validateName(next));
-            }}
-            onBlur={() => {
-              setTouched(true);
-              setError(validateName(name));
-            }}
-            aria-invalid={touched && error ? 'true' : undefined}
-            aria-describedby={touched && error ? errorId : undefined}
-            placeholder="e.g., Linear Algebra, Organic Chemistry"
-            className="mt-1.5 min-h-11 w-full rounded-lg border border-[#2f3541] bg-[#0e1014] px-3 py-2 text-base text-[#f3f4f6] placeholder:text-[#6b7280] sm:text-sm"
-          />
-          {touched && error ? (
-            <p id={errorId} role="alert" className="mt-1.5 text-xs text-rose-400">
-              {error}
-            </p>
-          ) : null}
-        </div>
+        <TextField
+          label="Subject name"
+          name="subjectName"
+          type="text"
+          required
+          maxLength={48}
+          autoFocus
+          value={name}
+          onChange={(e) => {
+            const next = e.target.value;
+            setName(next);
+            if (error) setError(validateName(next));
+          }}
+          onBlur={() => {
+            setTouched(true);
+            setError(validateName(name));
+          }}
+          error={touched ? error : null}
+          placeholder="e.g., Linear Algebra, Organic Chemistry"
+        />
 
         <fieldset>
-          <legend className="text-xs font-medium text-[#d1d5db]">Color</legend>
+          <legend className="text-xs font-medium text-[var(--text-secondary)]">Color</legend>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {SUBJECT_COLOR_PRESETS.map((preset) => {
               const selected = color.toLowerCase() === preset.hex.toLowerCase();
@@ -119,21 +106,23 @@ export function SubjectFormModal({
                   onClick={() => setColor(preset.hex)}
                   aria-label={`${preset.name} (${preset.hex})`}
                   aria-pressed={selected}
-                  className={`flex h-9 w-9 items-center justify-center rounded-lg border transition-transform ${
+                  className={`flex h-9 w-9 items-center justify-center rounded-[10px] border transition-opacity duration-150 ${
                     selected
-                      ? 'scale-105 border-white/80 ring-2 ring-indigo-400/50'
-                      : 'border-[#2f3541] hover:border-[#4b5563]'
+                      ? 'border-[var(--text-primary)] ring-2 ring-[var(--accent-mint)]/40'
+                      : 'border-[var(--border-hairline)] hover:opacity-90'
                   }`}
                   style={{ backgroundColor: preset.hex }}
                 >
-                  {selected ? <Check className="h-4 w-4 text-white drop-shadow" aria-hidden="true" /> : null}
+                  {selected ? (
+                    <Check className="h-4 w-4 text-[#171C1B]" strokeWidth={2.4} aria-hidden="true" />
+                  ) : null}
                 </button>
               );
             })}
 
             <label
               htmlFor={customColorId}
-              className="flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border border-[#2f3541] bg-[#0e1014] px-2.5 py-1.5 text-xs text-[#d1d5db] hover:border-[#4b5563]"
+              className="flex min-h-9 cursor-pointer items-center gap-2 rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[13px] text-[var(--text-sage)] hover:text-[var(--text-primary)]"
             >
               <input
                 id={customColorId}
@@ -147,24 +136,17 @@ export function SubjectFormModal({
           </div>
         </fieldset>
 
-        <div className="flex items-center justify-between rounded-lg border border-[#262a33] bg-[#0e1014] px-3 py-2.5">
-          <span className="text-xs text-[#9ca3af]">Badge preview</span>
+        <div className="flex items-center justify-between rounded-[8px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2.5">
+          <span className="text-[12px] text-[var(--text-sage)]">Preview</span>
           <SubjectBadge subject={previewSubject} />
         </div>
 
         <div className="flex items-center justify-end gap-2.5 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-10 rounded-lg border border-[#363c48] bg-[#181b21] px-4 py-2 text-sm font-medium text-[#e5e7eb] transition-colors hover:bg-[#1e222a]"
-          >
+          <button type="button" onClick={onClose} className="qf-btn">
             Cancel
           </button>
-          <button
-            type="submit"
-            className="min-h-10 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-indigo-500"
-          >
-            {isEditing ? 'Save Changes' : 'Create Subject'}
+          <button type="submit" className="qf-btn qf-btn-primary">
+            {isEditing ? 'Save changes' : 'Create subject'}
           </button>
         </div>
       </form>

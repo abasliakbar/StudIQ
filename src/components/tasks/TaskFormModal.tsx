@@ -1,7 +1,8 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import type { Task } from '../../types/study.ts';
 import { addDays } from '../../utils/date.ts';
 import { useStudyStore, type TaskInput } from '../../hooks/useStudyStore.tsx';
+import { SelectField, TextareaField, TextField } from '../ui/FormField.tsx';
 import { Modal } from '../ui/Modal.tsx';
 
 interface TaskFormModalProps {
@@ -26,12 +27,6 @@ export function TaskFormModal({
   const [notes, setNotes] = useState('');
   const [touched, setTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const titleId = useId();
-  const errorId = useId();
-  const subjectSelectId = useId();
-  const dueDateId = useId();
-  const notesId = useId();
 
   useEffect(() => {
     if (open) {
@@ -82,84 +77,60 @@ export function TaskFormModal({
       description="Capture an assignment, reading, or study session."
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-4">
-        <div>
-          <label htmlFor={titleId} className="block text-xs font-medium text-[#d1d5db]">
-            Task title <span aria-hidden="true" className="text-rose-400">*</span>
-          </label>
-          <input
-            id={titleId}
-            name="taskTitle"
-            type="text"
-            required
-            maxLength={120}
-            autoFocus
-            value={title}
-            onChange={(e) => {
-              const next = e.target.value;
-              setTitle(next);
-              if (error) setError(validateTitle(next));
-            }}
-            onBlur={() => {
-              setTouched(true);
-              setError(validateTitle(title));
-            }}
-            aria-invalid={touched && error ? 'true' : undefined}
-            aria-describedby={touched && error ? errorId : undefined}
-            placeholder="e.g., Complete Chapter 4 problem set"
-            className="mt-1.5 min-h-11 w-full rounded-lg border border-[#2f3541] bg-[#0e1014] px-3 py-2 text-base text-[#f3f4f6] placeholder:text-[#6b7280] sm:text-sm"
-          />
-          {touched && error ? (
-            <p id={errorId} role="alert" className="mt-1.5 text-xs text-rose-400">
-              {error}
-            </p>
-          ) : null}
-        </div>
+        <TextField
+          label="Task title"
+          name="taskTitle"
+          type="text"
+          required
+          maxLength={120}
+          autoFocus
+          value={title}
+          onChange={(e) => {
+            const next = e.target.value;
+            setTitle(next);
+            if (error) setError(validateTitle(next));
+          }}
+          onBlur={() => {
+            setTouched(true);
+            setError(validateTitle(title));
+          }}
+          error={touched ? error : null}
+          placeholder="e.g., Complete Chapter 4 problem set"
+        />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor={subjectSelectId} className="block text-xs font-medium text-[#d1d5db]">
-              Subject
-            </label>
-            <select
-              id={subjectSelectId}
-              name="subjectId"
-              value={subjectId}
-              onChange={(e) => setSubjectId(e.target.value)}
-              className="mt-1.5 min-h-11 w-full rounded-lg border border-[#2f3541] bg-[#0e1014] px-3 py-2 text-base text-[#f3f4f6] sm:text-sm"
-            >
-              <option value="">General (no subject)</option>
-              {subjects.map((subject) => (
-                <option key={subject.id} value={subject.id}>
-                  {subject.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          <SelectField
+            label="Subject"
+            name="subjectId"
+            value={subjectId}
+            onChange={(e) => setSubjectId(e.target.value)}
+          >
+            <option value="">General (no subject)</option>
+            {subjects.map((subject) => (
+              <option key={subject.id} value={subject.id}>
+                {subject.name}
+              </option>
+            ))}
+          </SelectField>
 
-          <div>
-            <label htmlFor={dueDateId} className="block text-xs font-medium text-[#d1d5db]">
-              Due date
-            </label>
-            <input
-              id={dueDateId}
-              name="dueDate"
-              type="date"
-              value={dueDate}
-              onChange={(e) => setDueDate(e.target.value)}
-              className="mt-1.5 min-h-11 w-full rounded-lg border border-[#2f3541] bg-[#0e1014] px-3 py-2 text-base text-[#f3f4f6] sm:text-sm"
-            />
-          </div>
+          <TextField
+            label="Due date"
+            name="dueDate"
+            type="date"
+            value={dueDate}
+            onChange={(e) => setDueDate(e.target.value)}
+          />
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-[11px] text-[#9ca3af]">Quick date:</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[12px] text-[var(--text-sage)]">Quick date:</span>
           <button
             type="button"
             onClick={() => setDueDate(todayKey)}
-            className={`min-h-7 rounded-md border px-2.5 py-1 text-xs transition-colors ${
+            className={`h-8 rounded-[8px] border px-3 text-[13px] transition-colors duration-150 ${
               dueDate === todayKey
-                ? 'border-indigo-500/60 bg-indigo-500/20 text-indigo-300'
-                : 'border-[#262a33] bg-[#181b21] text-[#d1d5db] hover:border-[#363c48]'
+                ? 'border-[var(--accent-mint)] bg-[var(--bg-raised)] text-[var(--accent-mint)]'
+                : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-sage)] hover:text-[var(--text-primary)]'
             }`}
           >
             Today
@@ -167,10 +138,10 @@ export function TaskFormModal({
           <button
             type="button"
             onClick={() => setDueDate(tomorrowKey)}
-            className={`min-h-7 rounded-md border px-2.5 py-1 text-xs transition-colors ${
+            className={`h-8 rounded-[8px] border px-3 text-[13px] transition-colors duration-150 ${
               dueDate === tomorrowKey
-                ? 'border-indigo-500/60 bg-indigo-500/20 text-indigo-300'
-                : 'border-[#262a33] bg-[#181b21] text-[#d1d5db] hover:border-[#363c48]'
+                ? 'border-[var(--accent-mint)] bg-[var(--bg-raised)] text-[var(--accent-mint)]'
+                : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-sage)] hover:text-[var(--text-primary)]'
             }`}
           >
             Tomorrow
@@ -179,42 +150,30 @@ export function TaskFormModal({
             <button
               type="button"
               onClick={() => setDueDate('')}
-              className="min-h-7 rounded-md border border-[#262a33] bg-[#181b21] px-2.5 py-1 text-xs text-[#9ca3af] transition-colors hover:text-[#f3f4f6]"
+              className="h-8 rounded-[8px] border border-[var(--border-hairline)] bg-transparent px-3 text-[13px] text-[var(--text-sage)] transition-colors duration-150 hover:text-[var(--text-primary)]"
             >
               Clear
             </button>
           ) : null}
         </div>
 
-        <div>
-          <label htmlFor={notesId} className="block text-xs font-medium text-[#d1d5db]">
-            Notes <span className="font-normal text-[#6b7280]">(optional)</span>
-          </label>
-          <textarea
-            id={notesId}
-            name="notes"
-            rows={2}
-            maxLength={400}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Chapters, page numbers, or submission details..."
-            className="mt-1.5 w-full rounded-lg border border-[#2f3541] bg-[#0e1014] px-3 py-2 text-base text-[#f3f4f6] placeholder:text-[#6b7280] sm:text-sm"
-          />
-        </div>
+        <TextareaField
+          label="Notes"
+          name="notes"
+          optional
+          rows={2}
+          maxLength={400}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          placeholder="Chapters, page numbers, or submission details..."
+        />
 
         <div className="flex items-center justify-end gap-2.5 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-10 rounded-lg border border-[#363c48] bg-[#181b21] px-4 py-2 text-sm font-medium text-[#e5e7eb] transition-colors hover:bg-[#1e222a]"
-          >
+          <button type="button" onClick={onClose} className="qf-btn">
             Cancel
           </button>
-          <button
-            type="submit"
-            className="min-h-10 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-indigo-500"
-          >
-            {isEditing ? 'Save Changes' : 'Add Task'}
+          <button type="submit" className="qf-btn qf-btn-primary">
+            {isEditing ? 'Save changes' : 'Add task'}
           </button>
         </div>
       </form>

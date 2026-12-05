@@ -1,21 +1,11 @@
-import { useState } from 'react';
-import {
-  ArrowRight,
-  CalendarCheck,
-  CheckCircle2,
-  CircleCheckBig,
-  Flame,
-  ListTodo,
-  Plus,
-} from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { Check } from 'lucide-react';
 import type { NavView, Task } from '../../types/study.ts';
-import { formatDisplayDate } from '../../utils/date.ts';
+import { formatDisplayDate, formatRelativeDue, parseDateKey } from '../../utils/date.ts';
 import { useStudyStore } from '../../hooks/useStudyStore.tsx';
-import { ConfirmDialog } from '../ui/ConfirmDialog.tsx';
-import { EmptyState } from '../ui/EmptyState.tsx';
-import { TaskRow } from '../tasks/TaskRow.tsx';
+import { LoadingState } from '../ui/LoadingState.tsx';
+import { ProgressRing } from '../ui/ProgressRing.tsx';
 import { ActivityHeatmap } from './ActivityHeatmap.tsx';
-import { StatCard } from './StatCard.tsx';
 
 interface DashboardViewProps {
   onNewTask: (defaultDueDate?: string) => void;
@@ -23,207 +13,470 @@ interface DashboardViewProps {
   onNavigate: (view: NavView) => void;
 }
 
+function getGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
 export function DashboardView({
-  onNewTask,
   onEditTask,
   onNavigate,
 }: DashboardViewProps) {
   const {
+    subjects,
     tasks,
-    subjectMap,
+    profile,
+    isLoading,
     todayKey,
+    subjectMap,
     todayTasks,
     overdueTasks,
-    completedTasks,
+    upcomingTasks,
     completedTodayCount,
-    totalCompletedCount,
     currentStreak,
     activityByDate,
+    weeklySummary,
+    addTask,
     toggleTask,
-    deleteTask,
   } = useStudyStore();
 
-  const [deletingTask, setDeletingTask] = useState<Task | null>(null);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickTitle, setQuickTitle] = useState('');
+  const [quickSubjectId, setQuickSubjectId] = useState('');
+  const [quickError, setQuickError] = useState<string | null>(null);
 
-  const focusTasks = [...overdueTasks, ...todayTasks];
-  const pendingTotal = tasks.filter((t) => !t.completed).length;
-  const recentCompleted = completedTasks.slice(0, 6);
+  if (isLoading) {
+    return <LoadingState variant="list" rows={4} label="Loading dashboard..." />;
+  }
+
+  // Tasks due today (pending + completed today) plus any overdue tasks
+  const completedTodayTasks = tasks.filter(
+    (t) => t.completed && t.completedDate === todayKey,
+  );
+  const todayListTasks: Task[] = [
+    ...overdueTasks,
+    ...todayTasks,
+    ...completedTodayTasks.filter(
+      (ct) => !overdueTasks.some((o) => o.id === ct.id) && !todayTasks.some((tt) => tt.id === ct.id),
+    ),
+  ];
+
+  const todayTotal = todayListTasks.length;
+  const todayDoneCount = todayListTasks.filter((t) => t.completed).length;
+  const todayPct = todayTotal > 0 ? Math.round((todayDoneCount / todayTotal) * 100) : 0;
+
+  const nextDeadlines = upcomingTasks.slice(0, 4);
+
   const formattedToday = formatDisplayDate(todayKey, {
     weekday: 'long',
-    month: 'short',
     day: 'numeric',
+    month: 'long',
   });
 
+  // Calm summary sentence under greeting
+  const activeTodayCount = overdueTasks.length + todayTasks.length;
+  const firstDeadline = nextDeadlines[0];
+  const firstDeadlineDay = firstDeadline?.dueDate
+    ? formatDisplayDate(firstDeadline.dueDate, { weekday: 'long' })
+    : null;
+
+  const summaryParts: string[] = [];
+  if (activeTodayCount === 0) {
+    summaryParts.push(
+      completedTodayCount > 0
+        ? `${completedTodayCount} ${completedTodayCount === 1 ? 'task' : 'tasks'} finished today.`
+        : 'No tasks due today.',
+    );
+  } else {
+    summaryParts.push(
+      `${activeTodayCount} ${activeTodayCount === 1 ? 'task' : 'tasks'} today${
+        overdueTasks.length > 0 ? ` (${overdueTasks.length} overdue)` : ''
+      }.`,
+    );
+  }
+  if (firstDeadlineDay) {
+    summaryParts.push(`Next deadline lands on ${firstDeadlineDay}.`);
+  }
+  if (currentStreak > 0) {
+    summaryParts.push(`${currentStreak}-day streak.`);
+  }
+
+  const handleQuickCreate = (event: FormEvent) => {
+    event.preventDefault();
+    if (!quickTitle.trim()) {
+      setQuickError('Enter a task title.');
+      return;
+    }
+    addTask({
+      title: quickTitle.trim(),
+      subjectId: quickSubjectId || null,
+      dueDate: todayKey,
+    });
+    setQuickTitle('');
+    setQuickError(null);
+    setQuickOpen(false);
+  };
+
+  const maxWeeklyDay = Math.max(1, ...weeklySummary.days.map((d) => d.count));
+
   return (
-    <div className="space-y-6">
-      {/* Stats Summary */}
-      <section aria-label="Study statistics" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard
-          label="Due Today"
-          value={todayTasks.length}
-          helper={
-            overdueTasks.length > 0
-              ? `+ ${overdueTasks.length} overdue`
-              : `${pendingTotal} total pending`
-          }
-          icon={CalendarCheck}
-          accentClass="text-indigo-400 bg-indigo-500/10 border-indigo-500/20"
-        />
-        <StatCard
-          label="Completed Today"
-          value={completedTodayCount}
-          helper={formattedToday}
-          icon={CheckCircle2}
-          accentClass="text-emerald-400 bg-emerald-500/10 border-emerald-500/20"
-        />
-        <StatCard
-          label="Total Completed"
-          value={totalCompletedCount}
-          helper={
-            tasks.length > 0
-              ? `${Math.round((totalCompletedCount / tasks.length) * 100)}% completion rate`
-              : 'No tasks recorded yet'
-          }
-          icon={CircleCheckBig}
-          accentClass="text-sky-400 bg-sky-500/10 border-sky-500/20"
-        />
-        <StatCard
-          label="Study Streak"
-          value={`${currentStreak}d`}
-          helper={
-            currentStreak > 0 ? 'Consecutive active days' : 'Complete a task to start'
-          }
-          icon={Flame}
-          accentClass="text-amber-400 bg-amber-500/10 border-amber-500/20"
-        />
-      </section>
+    <div>
+      {/* Greeting Header */}
+      <header className="pb-10 pt-2 sm:pb-12">
+        <div className="qf-caption">{formattedToday}</div>
+        <h1 className="mt-2 text-[28px] font-medium leading-[36px] tracking-[-0.015em] text-[var(--text-primary)]">
+          {getGreeting()}, {profile.displayName}.
+        </h1>
+        <p className="mt-1.5 font-normal text-[var(--text-sage)]">{summaryParts.join(' ')}</p>
+      </header>
 
-      {/* 12-Month Activity Heatmap */}
-      <ActivityHeatmap activityByDate={activityByDate} todayKey={todayKey} />
-
-      {/* Today's Tasks + Completed Tasks */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Today's Focus */}
-        <section
-          aria-labelledby="todays-tasks-heading"
-          className="space-y-3 lg:col-span-7"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 id="todays-tasks-heading" className="text-sm font-semibold text-[#f3f4f6]">
-                Today&apos;s Tasks
+      {/* Row 1: Today + Coming up */}
+      <div className="flex flex-col items-start gap-12 lg:flex-row lg:gap-[72px]">
+        {/* Today */}
+        <section className="w-full min-w-0 flex-1" aria-labelledby="today-heading">
+          <div className="mb-4 flex items-center gap-4">
+            <ProgressRing
+              value={todayPct}
+              size={44}
+              label={`${todayPct}% of today done`}
+            />
+            <div className="min-w-0 flex-1">
+              <h2 id="today-heading" className="text-[16px] font-medium leading-6 text-[var(--text-primary)]">
+                Today
               </h2>
-              <p className="text-xs text-[#9ca3af]">
-                {focusTasks.length === 0
-                  ? 'Nothing due today or overdue'
-                  : `${focusTasks.length} ${
-                      focusTasks.length === 1 ? 'task' : 'tasks'
-                    } scheduled for today or overdue`}
+              <p className="text-[13px] leading-5 text-[var(--text-sage)]">
+                {todayTotal === 0
+                  ? 'Nothing scheduled yet'
+                  : `${todayDoneCount} of ${todayTotal} done`}
               </p>
             </div>
             <button
               type="button"
-              onClick={() => onNewTask(todayKey)}
-              className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#262a33] bg-[#121418] px-3 py-1.5 text-xs font-medium text-[#e5e7eb] transition-colors hover:border-[#363c48] hover:bg-[#181b21]"
+              onClick={() => {
+                setQuickOpen((prev) => !prev);
+                setQuickError(null);
+              }}
+              className="text-[13px] font-medium text-[var(--accent-mint)] transition-colors duration-150 hover:text-[var(--accent-mint-hover)]"
             >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Add for today</span>
+              {quickOpen ? 'Close' : 'Add task'}
             </button>
           </div>
 
-          {focusTasks.length === 0 ? (
-            <EmptyState
-              icon={ListTodo}
-              title="All clear for today"
-              description="Add a task due today to keep your daily momentum going, or review all tasks."
-              actionLabel="Add a task for today"
-              onAction={() => onNewTask(todayKey)}
-            />
+          {quickOpen ? (
+            <form
+              onSubmit={handleQuickCreate}
+              className="mb-3 flex flex-col gap-2.5 border-t border-[var(--border-hairline)] pt-4 sm:flex-row sm:items-center"
+            >
+              <input
+                type="text"
+                value={quickTitle}
+                onChange={(e) => {
+                  setQuickTitle(e.target.value);
+                  if (quickError) setQuickError(null);
+                }}
+                placeholder="Task for today..."
+                aria-label="Task title for today"
+                autoFocus
+                className="qf-inp !h-10 flex-1"
+              />
+              {subjects.length > 0 ? (
+                <select
+                  value={quickSubjectId}
+                  onChange={(e) => setQuickSubjectId(e.target.value)}
+                  aria-label="Subject"
+                  className="qf-inp !h-10 sm:w-40"
+                >
+                  <option value="">General</option>
+                  {subjects.map((sub) => (
+                    <option key={sub.id} value={sub.id}>
+                      {sub.name}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+              <button type="submit" className="qf-btn qf-btn-primary !h-10 shrink-0">
+                Add
+              </button>
+            </form>
+          ) : null}
+          {quickError ? (
+            <p className="mb-2 text-[12px] text-[var(--status-danger)]" role="alert">
+              {quickError}
+            </p>
+          ) : null}
+
+          {todayListTasks.length === 0 ? (
+            <div className="border-t border-b border-[var(--border-hairline)] py-5">
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="text-[14px] text-[var(--text-sage)]">
+                  No tasks due today. Enjoy the quiet or plan one item.
+                </p>
+                {!quickOpen ? (
+                  <button
+                    type="button"
+                    onClick={() => setQuickOpen(true)}
+                    className="shrink-0 text-[13px] font-medium text-[var(--accent-mint)] hover:text-[var(--accent-mint-hover)]"
+                  >
+                    Add task
+                  </button>
+                ) : null}
+              </div>
+            </div>
           ) : (
-            <ul className="space-y-2">
-              {focusTasks.map((task) => (
-                <li key={task.id}>
-                  <TaskRow
-                    task={task}
-                    subject={task.subjectId ? subjectMap[task.subjectId] : undefined}
-                    todayKey={todayKey}
-                    onToggle={toggleTask}
-                    onEdit={onEditTask}
-                    onDelete={setDeletingTask}
-                  />
-                </li>
-              ))}
-            </ul>
+            <div className="border-b border-[var(--border-hairline)]">
+              {todayListTasks.map((task) => {
+                const subject = task.subjectId ? subjectMap[task.subjectId] : null;
+                const due = task.dueDate ? formatRelativeDue(task.dueDate, todayKey) : null;
+                const isOverdue = Boolean(due?.isOverdue && !task.completed);
+
+                return (
+                  <div
+                    key={task.id}
+                    className="flex items-center gap-3.5 border-t border-[var(--border-hairline)] py-4"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleTask(task.id)}
+                      aria-label={
+                        task.completed
+                          ? `Mark "${task.title}" incomplete`
+                          : `Mark "${task.title}" complete`
+                      }
+                      aria-pressed={task.completed}
+                      className={`inline-flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors duration-150 ${
+                        task.completed
+                          ? 'border-[var(--accent-mint)] bg-[var(--accent-mint)] text-[#171C1B]'
+                          : 'border-[var(--border-strong)] bg-transparent hover:border-[var(--accent-mint)]'
+                      }`}
+                    >
+                      {task.completed ? (
+                        <Check className="h-2.5 w-2.5" strokeWidth={2.5} aria-hidden="true" />
+                      ) : null}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onEditTask(task)}
+                      className={`min-w-0 flex-1 truncate text-left text-[14px] transition-colors duration-150 hover:text-[var(--accent-mint)] ${
+                        task.completed
+                          ? 'text-[var(--text-sage)] line-through'
+                          : 'text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {task.title}
+                    </button>
+
+                    {subject ? (
+                      <span className="hidden shrink-0 text-[13px] text-[var(--text-sage)] sm:inline">
+                        {subject.name}
+                      </span>
+                    ) : null}
+
+                    <span
+                      className={`w-16 shrink-0 text-right text-[13px] ${
+                        task.completed
+                          ? 'text-[var(--text-sage)]'
+                          : isOverdue
+                          ? 'text-[var(--accent-amber)]'
+                          : 'text-[var(--text-sage)]'
+                      }`}
+                    >
+                      {task.completed ? 'Done' : isOverdue ? due?.label : 'Today'}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
           )}
         </section>
 
-        {/* Completed Tasks */}
-        <section
-          aria-labelledby="completed-tasks-heading"
-          className="space-y-3 lg:col-span-5"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 id="completed-tasks-heading" className="text-sm font-semibold text-[#f3f4f6]">
-                Completed Tasks
-              </h2>
-              <p className="text-xs text-[#9ca3af]">
-                {completedTasks.length === 0
-                  ? 'Finished tasks will appear here'
-                  : `Showing latest ${recentCompleted.length} of ${completedTasks.length}`}
-              </p>
-            </div>
-
-            {completedTasks.length > 0 ? (
-              <button
-                type="button"
-                onClick={() => onNavigate('tasks')}
-                className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-indigo-400 transition-colors hover:bg-indigo-500/10 hover:text-indigo-300"
-              >
-                <span>View all</span>
-                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            ) : null}
+        {/* Coming up */}
+        <section className="w-full shrink-0 lg:w-[320px]" aria-labelledby="coming-up-heading">
+          <div className="mb-2 flex items-baseline justify-between">
+            <h2 id="coming-up-heading" className="qf-caption">
+              Coming up
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('calendar')}
+              className="text-[12px] text-[var(--text-sage)] transition-colors duration-150 hover:text-[var(--text-primary)]"
+            >
+              Calendar
+            </button>
           </div>
 
-          {completedTasks.length === 0 ? (
-            <EmptyState
-              icon={CheckCircle2}
-              title="No completed tasks yet"
-              description="Check off any task when you finish studying to log progress and build your streak."
-            />
+          {nextDeadlines.length === 0 ? (
+            <div className="border-t border-b border-[var(--border-hairline)] py-4">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="text-[13px] text-[var(--text-sage)]">No upcoming deadlines.</p>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('tasks')}
+                  className="text-[13px] font-medium text-[var(--accent-mint)] hover:text-[var(--accent-mint-hover)]"
+                >
+                  View tasks
+                </button>
+              </div>
+            </div>
           ) : (
-            <ul className="space-y-2">
-              {recentCompleted.map((task) => (
-                <li key={task.id}>
-                  <TaskRow
-                    task={task}
-                    subject={task.subjectId ? subjectMap[task.subjectId] : undefined}
-                    todayKey={todayKey}
-                    onToggle={toggleTask}
-                    onEdit={onEditTask}
-                    onDelete={setDeletingTask}
-                  />
-                </li>
-              ))}
-            </ul>
+            <div className="border-b border-[var(--border-hairline)]">
+              {nextDeadlines.map((task, idx) => {
+                const subject = task.subjectId ? subjectMap[task.subjectId] : null;
+                const parsed = task.dueDate ? parseDateKey(task.dueDate) : null;
+                const monthShort = task.dueDate
+                  ? formatDisplayDate(task.dueDate, { month: 'short' })
+                  : '';
+
+                return (
+                  <button
+                    key={task.id}
+                    type="button"
+                    onClick={() => onEditTask(task)}
+                    className="flex w-full items-center gap-4 border-t border-[var(--border-hairline)] py-3.5 text-left transition-colors duration-150 hover:bg-[var(--bg-surface)]/50"
+                  >
+                    <div className="w-9 shrink-0 text-center">
+                      <div
+                        className={`text-[20px] font-medium leading-6 ${
+                          idx === 0 ? 'text-[var(--accent-amber)]' : 'text-[var(--text-primary)]'
+                        }`}
+                      >
+                        {parsed?.day ?? '—'}
+                      </div>
+                      <div className="qf-caption !text-[11px]">{monthShort}</div>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[14px] text-[var(--text-primary)]">
+                        {task.title}
+                      </div>
+                      <div className="truncate text-[13px] text-[var(--text-sage)]">
+                        {subject ? subject.name : 'General'}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           )}
         </section>
       </div>
 
-      <ConfirmDialog
-        open={Boolean(deletingTask)}
-        onClose={() => setDeletingTask(null)}
-        onConfirm={() => {
-          if (deletingTask) deleteTask(deletingTask.id);
-        }}
-        title="Delete Task"
-        message={
-          deletingTask
-            ? `Delete "${deletingTask.title}"? This action cannot be undone.`
-            : ''
-        }
-      />
+      {/* Row 2: Subjects + This week */}
+      <div className="mt-16 flex flex-col gap-12 lg:flex-row lg:gap-[72px]">
+        {/* Subjects */}
+        <section className="w-full min-w-0 flex-1" aria-labelledby="subjects-summary-heading">
+          <div className="mb-2 flex items-baseline justify-between">
+            <h2 id="subjects-summary-heading" className="qf-caption">
+              Subjects
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('subjects')}
+              className="text-[12px] text-[var(--text-sage)] transition-colors duration-150 hover:text-[var(--text-primary)]"
+            >
+              Manage
+            </button>
+          </div>
+
+          {subjects.length === 0 ? (
+            <div className="border-t border-b border-[var(--border-hairline)] py-4">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="text-[13px] text-[var(--text-sage)]">No subjects added yet.</p>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('subjects')}
+                  className="text-[13px] font-medium text-[var(--accent-mint)] hover:text-[var(--accent-mint-hover)]"
+                >
+                  Add subject
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-1">
+              {subjects.slice(0, 5).map((subject) => {
+                const subTasks = tasks.filter((t) => t.subjectId === subject.id);
+                const done = subTasks.filter((t) => t.completed).length;
+                const pct = subTasks.length > 0 ? Math.round((done / subTasks.length) * 100) : 0;
+
+                return (
+                  <div key={subject.id} className="flex items-center gap-4 py-2.5">
+                    <div className="w-28 shrink-0 truncate text-[14px] text-[var(--text-primary)]">
+                      {subject.name}
+                    </div>
+                    <div className="h-1 flex-1 overflow-hidden rounded-[2px] bg-[var(--border-hairline)]">
+                      <div
+                        className="h-1 rounded-[2px] bg-[var(--accent-mint)] transition-[width] duration-150 ease-out"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <div className="w-9 shrink-0 text-right text-[13px] text-[var(--text-sage)]">
+                      {pct}%
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* This week */}
+        <section className="w-full shrink-0 lg:w-[320px]" aria-labelledby="this-week-heading">
+          <div className="mb-2 flex items-baseline justify-between">
+            <h2 id="this-week-heading" className="qf-caption">
+              This week
+            </h2>
+            <span className="text-[12px] text-[var(--text-sage)]">
+              {weeklySummary.completedCount} of {weeklySummary.goal} goal
+            </span>
+          </div>
+
+          <div className="pt-2">
+            <div
+              className="flex h-[112px] items-end justify-between gap-3"
+              role="img"
+              aria-label="Tasks completed per day this week"
+            >
+              {weeklySummary.days.map((day) => {
+                const isToday = day.dateKey === todayKey;
+                const barHeight =
+                  day.count > 0 ? Math.max(14, Math.round((day.count / maxWeeklyDay) * 84)) : 6;
+
+                return (
+                  <div
+                    key={day.dateKey}
+                    className="flex flex-1 flex-col items-center justify-end gap-2"
+                    title={`${day.label}: ${day.count} ${day.count === 1 ? 'task' : 'tasks'}`}
+                  >
+                    <div className="flex h-[88px] w-full items-end justify-center">
+                      <div
+                        className="w-[22px] rounded-[4px] bg-[var(--accent-mint)] transition-opacity duration-150"
+                        style={{
+                          height: `${barHeight}px`,
+                          opacity: day.count === 0 ? 0.14 : isToday ? 1 : 0.35,
+                        }}
+                      />
+                    </div>
+                    <span className="text-[12px] text-[var(--text-sage)]">
+                      {day.label.slice(0, 1)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* Row 3: Study activity heatmap (26 weeks) */}
+      <div className="mt-16">
+        <ActivityHeatmap
+          activityByDate={activityByDate}
+          todayKey={todayKey}
+          weeksCount={26}
+          title="Study activity, last 26 weeks"
+        />
+      </div>
     </div>
   );
 }
