@@ -4,6 +4,7 @@ import {
   CalendarDays,
   CheckCircle2,
   LayoutGrid,
+  Repeat,
   LogIn,
   Settings,
   X,
@@ -24,6 +25,7 @@ export const SIDEBAR_NAV_ITEMS: readonly SidebarNavItem[] = [
   { id: 'subjects', label: 'My Subjects', shortLabel: 'Subjects', icon: BookOpen },
   { id: 'tasks', label: 'Tasks', shortLabel: 'Tasks', icon: CheckCircle2 },
   { id: 'calendar', label: 'Calendar', shortLabel: 'Calendar', icon: CalendarDays },
+  { id: 'habits', label: 'Habits', shortLabel: 'Habits', icon: Repeat },
   { id: 'activity', label: 'Activity', shortLabel: 'Activity', icon: Activity },
   { id: 'settings', label: 'Settings', shortLabel: 'Settings', icon: Settings },
 ];

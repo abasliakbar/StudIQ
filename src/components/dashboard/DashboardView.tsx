@@ -6,6 +6,8 @@ import { useStudyStore } from '../../hooks/useStudyStore.tsx';
 import { LoadingState } from '../ui/LoadingState.tsx';
 import { ProgressRing } from '../ui/ProgressRing.tsx';
 import { ActivityHeatmap } from './ActivityHeatmap.tsx';
+import { DashboardCard } from '../ui/DashboardCard.tsx';
+import { isHabitScheduled } from '../../utils/habits.ts';
 
 interface DashboardViewProps {
   onNewTask: (defaultDueDate?: string) => void;
@@ -38,6 +40,7 @@ export function DashboardView({
     currentStreak,
     activityByDate,
     weeklySummary,
+    habits, completions,
     addTask,
     toggleTask,
   } = useStudyStore();
@@ -68,6 +71,9 @@ export function DashboardView({
   const todayPct = todayTotal > 0 ? Math.round((todayDoneCount / todayTotal) * 100) : 0;
 
   const nextDeadlines = upcomingTasks.slice(0, 4);
+  const todayHabits = habits.filter(h => !h.archived && isHabitScheduled(h, todayKey));
+  const doneHabits = todayHabits.filter(h => completions.some(c => c.habitId === h.id && c.date === todayKey));
+  const habitPercent = todayHabits.length ? Math.round(doneHabits.length / todayHabits.length * 100) : 0;
 
   const formattedToday = formatDisplayDate(todayKey, {
     weekday: 'long',
@@ -361,6 +367,10 @@ export function DashboardView({
           )}
         </section>
       </div>
+
+      <DashboardCard title="Habit overview" subtitle={todayHabits.length ? `${doneHabits.length} of ${todayHabits.length} complete · ${habitPercent}%` : 'A little progress, at your pace'} action={<button onClick={() => onNavigate('habits')} className="text-xs text-[var(--accent-mint)]">View habits</button>} className="mt-10">
+        {todayHabits.length ? <><div className="mb-3 h-1 overflow-hidden rounded bg-[var(--border-hairline)]"><div className="h-full bg-[var(--accent-mint)]" style={{width:`${habitPercent}%`}} /></div><div className="space-y-1">{todayHabits.slice(0,4).map(h => { const checked = completions.some(c=>c.habitId===h.id&&c.date===todayKey); return <div key={h.id} className="flex items-center gap-2 py-1 text-sm"><span className={checked?'text-[var(--accent-mint)]':'text-[var(--text-sage)]'}>{checked?'✓':'○'}</span><span className="truncate">{h.name}</span></div>})}</div></> : <p className="text-sm text-[var(--text-sage)]">No habits scheduled today. Add one when you’re ready.</p>}
+      </DashboardCard>
 
       {/* Row 2: Subjects + This week */}
       <div className="mt-16 flex flex-col gap-12 lg:flex-row lg:gap-[72px]">

@@ -23,11 +23,16 @@ export interface UserProfile {
   weeklyGoal: number;
 }
 
+export type HabitSchedule = { kind: 'daily' } | { kind: 'weekly'; weekdays: number[] };
+export interface Habit { id: string; name: string; description?: string; category: string; icon: string; schedule: HabitSchedule; archived: boolean; pausedAt?: string | null; createdAt: string; }
+export interface HabitCompletion { habitId: string; date: string; }
+
 export type NavView =
   | 'dashboard'
   | 'subjects'
   | 'tasks'
   | 'calendar'
+  | 'habits'
   | 'activity'
   | 'settings';
 

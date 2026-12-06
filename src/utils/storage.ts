@@ -1,10 +1,12 @@
-import type { Subject, Task, UserProfile } from '../types/study.ts';
+import type { Subject, Task, UserProfile, Habit, HabitCompletion } from '../types/study.ts';
 import { parseDateKey } from './date.ts';
 
 export const STORAGE_KEYS = {
   SUBJECTS: 'studiq.v1.subjects',
   TASKS: 'studiq.v1.tasks',
   PROFILE: 'studiq.v1.profile',
+  HABITS: 'studiq.v1.habits',
+  HABIT_COMPLETIONS: 'studiq.v1.habit-completions',
 } as const;
 
 export const DEFAULT_PROFILE: UserProfile = {
@@ -114,6 +116,31 @@ export function writeTasks(tasks: Task[], customStorage?: StorageLike): void {
     // Ignore storage quota or private browsing errors gracefully
   }
 }
+
+function isValidHabit(value: unknown): value is Habit {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Record<string, unknown>;
+  const schedule = v.schedule as Record<string, unknown> | null;
+  return typeof v.id === 'string' && !!v.id && typeof v.name === 'string' && !!v.name.trim() &&
+    typeof v.category === 'string' && typeof v.icon === 'string' && typeof v.archived === 'boolean' &&
+    typeof v.createdAt === 'string' && !!schedule &&
+    (schedule.kind === 'daily' || (schedule.kind === 'weekly' && Array.isArray(schedule.weekdays) && schedule.weekdays.length > 0 && schedule.weekdays.every(d => Number.isInteger(d) && d >= 0 && d <= 6)));
+}
+function isValidCompletion(value: unknown): value is HabitCompletion {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Record<string, unknown>;
+  return typeof v.habitId === 'string' && !!v.habitId && typeof v.date === 'string' && parseDateKey(v.date) !== null;
+}
+export function readHabits(storage?: StorageLike): Habit[] {
+  const safe = getSafeStorage(storage); if (!safe) return [];
+  try { const raw=safe.getItem(STORAGE_KEYS.HABITS); const parsed:unknown=raw?JSON.parse(raw):[]; return Array.isArray(parsed)?parsed.filter(isValidHabit):[]; } catch { return []; }
+}
+export function writeHabits(value: Habit[], storage?: StorageLike): void { const safe=getSafeStorage(storage); try { safe?.setItem(STORAGE_KEYS.HABITS,JSON.stringify(value)); } catch {} }
+export function readHabitCompletions(storage?: StorageLike): HabitCompletion[] {
+  const safe=getSafeStorage(storage); if(!safe)return[];
+  try { const raw=safe.getItem(STORAGE_KEYS.HABIT_COMPLETIONS); const parsed:unknown=raw?JSON.parse(raw):[]; if(!Array.isArray(parsed))return[]; const unique=new Map<string,HabitCompletion>(); for(const item of parsed) if(isValidCompletion(item)) unique.set(`${item.habitId}:${item.date}`,item); return [...unique.values()]; } catch { return []; }
+}
+export function writeHabitCompletions(value: HabitCompletion[], storage?: StorageLike): void { const safe=getSafeStorage(storage); try { safe?.setItem(STORAGE_KEYS.HABIT_COMPLETIONS,JSON.stringify(value)); } catch {} }
 
 export function readProfile(customStorage?: StorageLike): UserProfile {
   const storage = getSafeStorage(customStorage);

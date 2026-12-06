@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { Subject, Task, UserProfile } from '../types/study.ts';
+import type { Subject, Task, UserProfile, Habit, HabitCompletion } from '../types/study.ts';
 import { localStudyRepository } from '../services/dataClient.ts';
 import {
   addDays,
@@ -16,6 +16,8 @@ import {
   getTodayKey,
 } from '../utils/date.ts';
 import { DEFAULT_PROFILE, STORAGE_KEYS } from '../utils/storage.ts';
+import { readHabits, readHabitCompletions, writeHabits, writeHabitCompletions } from '../utils/storage.ts';
+import { toggleCompletion } from '../utils/habits.ts';
 
 export interface SubjectInput {
   name: string;
@@ -43,6 +45,9 @@ export interface WeeklySummary {
 }
 
 interface StudyStoreValue {
+  habits: Habit[]; completions: HabitCompletion[];
+  saveHabit: (input: Partial<Habit> & Pick<Habit,'name'|'category'|'icon'|'schedule'|'archived'>) => void;
+  toggleHabitCompletion: (habitId:string,date:string)=>void; deleteHabit:(id:string)=>void; setHabitState:(id:string,patch:Partial<Pick<Habit,'archived'|'pausedAt'>>)=>void;
   subjects: Subject[];
   tasks: Task[];
   profile: UserProfile;
@@ -82,6 +87,14 @@ export function StudyProvider({ children }: { children: ReactNode }) {
   const [subjects, setSubjects] = useState<Subject[]>(() => localStudyRepository.loadSubjects());
   const [tasks, setTasks] = useState<Task[]>(() => localStudyRepository.loadTasks());
   const [profile, setProfile] = useState<UserProfile>(() => localStudyRepository.loadProfile());
+  const [habits,setHabits]=useState<Habit[]>(()=>readHabits());
+  const [completions,setCompletions]=useState<HabitCompletion[]>(()=>readHabitCompletions());
+  useEffect(()=>{writeHabits(habits);},[habits]);
+  useEffect(()=>{writeHabitCompletions(completions);},[completions]);
+  const saveHabit=useCallback((input: Partial<Habit> & Pick<Habit,'name'|'category'|'icon'|'schedule'|'archived'>)=>setHabits(prev=>{const id=input.id??createId(),old=prev.find(h=>h.id===id);const next={...old,id,name:input.name.trim(),description:input.description,category:input.category,icon:input.icon,schedule:input.schedule,archived:input.archived,createdAt:old?.createdAt??new Date().toISOString()};return old?prev.map(h=>h.id===id?next:h):[next,...prev];}),[]);
+  const toggleHabitCompletion=useCallback((habitId:string,date:string)=>setCompletions(prev=>toggleCompletion(prev,habitId,date)),[]);
+  const deleteHabit=useCallback((id:string)=>setHabits(p=>p.filter(h=>h.id!==id)),[]);
+  const setHabitState=useCallback((id:string,patch:Partial<Pick<Habit,'archived'|'pausedAt'>>)=>setHabits(p=>p.map(h=>h.id===id?{...h,...patch}:h)),[]);
   const [todayKey, setTodayKey] = useState<string>(() => getTodayKey());
   const isLoading = false;
 
@@ -312,6 +325,8 @@ export function StudyProvider({ children }: { children: ReactNode }) {
   const value = useMemo<StudyStoreValue>(
     () => ({
       subjects,
+      habits,completions,saveHabit,toggleHabitCompletion,deleteHabit,
+      setHabitState,
       tasks,
       profile,
       isLoading,
@@ -338,6 +353,8 @@ export function StudyProvider({ children }: { children: ReactNode }) {
     }),
     [
       subjects,
+      habits,completions,saveHabit,toggleHabitCompletion,deleteHabit,
+      setHabitState,
       tasks,
       profile,
       isLoading,

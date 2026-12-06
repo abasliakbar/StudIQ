@@ -8,6 +8,7 @@ import { TasksView } from './components/tasks/TasksView.tsx';
 import { CalendarView } from './components/calendar/CalendarView.tsx';
 import { ActivityView } from './components/activity/ActivityView.tsx';
 import { SettingsView } from './components/settings/SettingsView.tsx';
+import { HabitsView } from './components/habits/HabitsView.tsx';
 import { AuthView } from './components/auth/AuthView.tsx';
 import { TaskFormModal } from './components/tasks/TaskFormModal.tsx';
 
@@ -83,6 +84,7 @@ function StudIQApp() {
       {activeView === 'calendar' ? (
         <CalendarView onNewTask={openCreateTask} onEditTask={openEditTask} />
       ) : null}
+      {activeView === 'habits' ? <HabitsView /> : null}
 
       {activeView === 'activity' ? <ActivityView onEditTask={openEditTask} /> : null}
 
