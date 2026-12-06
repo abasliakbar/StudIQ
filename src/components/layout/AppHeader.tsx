@@ -43,7 +43,7 @@ export function AppHeader({
   onSelectTask,
   onSignOut,
 }: AppHeaderProps) {
-  const { overdueTasks, todayTasks, todayKey, profile } = useStudyStore();
+  const { overdueTasks, todayTasks, todayKey, profile, isOnline, isSaving, syncError, retrySync } = useStudyStore();
   const [notifOpen, setNotifOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
 
@@ -268,7 +268,7 @@ export function AppHeader({
                     {profile.displayName}
                   </p>
                   <p className="truncate text-[12px] text-[var(--text-sage)]">
-                    {profile.email || 'Local workspace'}
+                    {profile.email || 'Your account'}
                   </p>
                 </div>
                 <div className="mt-1.5 space-y-0.5">
@@ -312,6 +312,7 @@ export function AppHeader({
           </button>
         </div>
       </div>
+      {!isOnline ? <div role="status" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--status-danger-border)] bg-[var(--status-danger-subtle)] px-3 py-2 text-[12px] text-[var(--status-danger)]">Offline. Changes are not saved; pending changes are held only in this tab until reconnection.</div> : syncError ? <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--status-danger-border)] bg-[var(--status-danger-subtle)] px-3 py-2 text-[12px] text-[var(--status-danger)]"><span>Changes may not be saved yet. {syncError}</span><button type="button" onClick={() => void retrySync()} className="underline underline-offset-2">Retry sync</button></div> : isSaving ? <div role="status" className="mt-3 rounded-lg border border-[var(--border-hairline)] px-3 py-2 text-[12px] text-[var(--text-sage)]">Saving changes to your account…</div> : null}
     </header>
   );
 }

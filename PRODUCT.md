@@ -31,15 +31,15 @@ Lightweight student productivity dashboard for subjects, tasks, calendar schedul
 4. **Plan the week** — Calendar view shows density at a glance; tap a day to see agenda
 5. **Filter by subject** — Tasks and Calendar both respect subject filter
 6. **Maintain streak** — Complete at least one task per day; streak rolls over at midnight local
-7. **Persist locally** — All data in localStorage; survives browser close, syncs across tabs
+7. **Persist securely** — Authenticated study data is stored in Supabase and loads on every signed-in device
 
 ---
 
 ## Constraints & invariants
 
-- **Single-page app** — No server, no auth, no network calls
-- **localStorage only** — Keys: `studiq-subjects`, `studiq-tasks`
-- **No build-time config** — Vite + React + Tailwind CSS v4 + TypeScript
+- **Single-page app** — React client with Supabase Auth and account-scoped database access
+- **Supabase is the source of truth** — RLS isolates each account's study data
+- **Build-time config** — Vite + React + Tailwind CSS v4 + TypeScript; Supabase URL and publishable key supplied via environment
 - **Dark + Light mode** — System preference via `prefers-color-scheme`
 - **Responsive** — Mobile (bottom nav), tablet, desktop (sidebar)
 - **Accessible** — WCAG AA contrast, focus-visible, keyboard operable, reduced motion respected
@@ -62,12 +62,12 @@ Lightweight student productivity dashboard for subjects, tasks, calendar schedul
 
 ## Non-goals
 
-- Cloud sync, multi-device, accounts
+- Collaboration, sharing, comments
 - Collaboration, sharing, comments
 - Rich text, attachments, reminders
 - Pomodoro timer, time tracking
 - Analytics beyond the 12-month heatmap
-- Export/import (localStorage is portable via dev tools)
+- Offline-first persistence
 
 ---
 

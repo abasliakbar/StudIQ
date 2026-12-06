@@ -14,6 +14,7 @@ interface AuthContextValue {
   signOut: () => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
+  updateProfileMetadata: (profile: { displayName: string; contactEmail: string; academicFocus: string; weeklyGoal: number }) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -88,6 +89,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     updatePassword: async (password) => {
       const { error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+    },
+    updateProfileMetadata: async (profile) => {
+      const { error } = await supabase.auth.updateUser({ data: { studiq_profile: profile } });
       if (error) throw error;
     },
   }), [session, loading]);

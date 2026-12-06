@@ -10,7 +10,7 @@ interface SettingsViewProps {
 }
 
 export function SettingsView({ onSignOut }: SettingsViewProps) {
-  const { profile, subjects, tasks, updateProfile, clearWorkspace } = useStudyStore();
+  const { profile, subjects, tasks, updateProfile, clearWorkspace, isLoading, isSaving, syncError } = useStudyStore();
 
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [email, setEmail] = useState(profile.email);
@@ -50,14 +50,16 @@ export function SettingsView({ onSignOut }: SettingsViewProps) {
 
     if (hasError) return;
 
-    updateProfile({
+    setSavedNotice(false);
+    void updateProfile({
       displayName: trimmedName,
       email: email.trim(),
       academicFocus: academicFocus.trim() || 'General Studies',
       weeklyGoal: Math.round(parsedGoal),
-    });
-    setSavedNotice(true);
-    window.setTimeout(() => setSavedNotice(false), 2500);
+    }).then(() => {
+      setSavedNotice(true);
+      window.setTimeout(() => setSavedNotice(false), 2500);
+    }).catch(() => setSavedNotice(false));
   };
 
   return (
@@ -68,7 +70,7 @@ export function SettingsView({ onSignOut }: SettingsViewProps) {
           Settings
         </h1>
         <p className="mt-1.5 text-[var(--text-sage)]">
-          Profile details, weekly target, and local browser storage.
+          Profile details and weekly target for your account.
         </p>
       </header>
 
@@ -77,7 +79,7 @@ export function SettingsView({ onSignOut }: SettingsViewProps) {
         <div className="lg:col-span-7">
           <DashboardCard
             title="Profile & study goals"
-            subtitle="Stored locally on this device"
+            subtitle="Profile settings saved to your account"
           >
             <form onSubmit={handleSaveProfile} noValidate className="space-y-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -134,7 +136,7 @@ export function SettingsView({ onSignOut }: SettingsViewProps) {
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-4">
-                {savedNotice ? (
+                {savedNotice && !syncError ? (
                   <span
                     role="status"
                     className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--accent-mint)]"
@@ -144,11 +146,11 @@ export function SettingsView({ onSignOut }: SettingsViewProps) {
                   </span>
                 ) : (
                   <span className="text-[12px] text-[var(--text-sage)]">
-                    Saved in browser localStorage
+                    {isSaving ? 'Saving preferences…' : syncError ? 'Preferences not saved' : 'Changes save to your account'}
                   </span>
                 )}
 
-                <button type="submit" className="qf-btn qf-btn-primary">
+                <button type="submit" disabled={isSaving} className="qf-btn qf-btn-primary disabled:opacity-60">
                   Save preferences
                 </button>
               </div>
@@ -156,7 +158,7 @@ export function SettingsView({ onSignOut }: SettingsViewProps) {
           </DashboardCard>
         </div>
 
-        {/* Account & Local Data */}
+        {/* Account & Cloud Data */}
         <div className="space-y-6 lg:col-span-5">
           <DashboardCard
             title="Account & sync"
@@ -164,7 +166,7 @@ export function SettingsView({ onSignOut }: SettingsViewProps) {
           >
             <div className="space-y-4">
               <p className="text-[13px] leading-5 text-[var(--text-sage)]">
-                Your StudIQ account is connected. Study data remains saved in this browser; cloud data migration has not been enabled.
+                {isLoading ? 'Loading your account study data…' : syncError ? `Sync issue: ${syncError}` : 'Your study data is connected to your StudIQ account.'}
               </p>
 
               <div className="flex flex-wrap gap-2.5">
@@ -177,8 +179,8 @@ export function SettingsView({ onSignOut }: SettingsViewProps) {
           </DashboardCard>
 
           <DashboardCard
-            title="Local workspace data"
-            subtitle="Current browser storage"
+            title="Account study data"
+            subtitle="Current account workspace"
           >
             <div className="space-y-4">
               <dl className="grid grid-cols-2 gap-4 border-b border-[var(--border-hairline)] pb-4">
@@ -202,7 +204,7 @@ export function SettingsView({ onSignOut }: SettingsViewProps) {
                 className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-[8px] border border-[var(--status-danger-border)] bg-[var(--status-danger-subtle)] px-4 text-[13px] font-medium text-[var(--status-danger)] transition-colors duration-150 hover:bg-[var(--status-danger)] hover:text-[#171C1B]"
               >
                 <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Reset local workspace</span>
+                <span>Reset cloud workspace</span>
               </button>
             </div>
           </DashboardCard>
@@ -215,7 +217,7 @@ export function SettingsView({ onSignOut }: SettingsViewProps) {
         onConfirm={clearWorkspace}
         title="Reset Workspace"
         confirmLabel="Reset Everything"
-        message="This will permanently clear all subjects, tasks, and profile preferences stored in this browser. This action cannot be undone."
+        message="This will permanently clear all subjects, tasks, habits, and habit completions in your account. This action cannot be undone."
       />
     </div>
   );

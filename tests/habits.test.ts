@@ -2,19 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { Habit } from '../src/types/study.ts';
 import { dashboardHabitOverview, getMonthActivity, habitStats, isHabitScheduled, toggleCompletion } from '../src/utils/habits.ts';
-import { readHabits, readHabitCompletions, writeHabits, writeHabitCompletions, STORAGE_KEYS, type StorageLike } from '../src/utils/storage.ts';
 import { addDays, getDayOfWeek } from '../src/utils/date.ts';
 
-function memStore(): StorageLike & { data:Map<string,string> } { const data=new Map<string,string>(); return {data,getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)}; }
 function make(schedule:Habit['schedule']={kind:'daily'}):Habit { return {id:'h1',name:'Read 20 pages',category:'Study',icon:'✦',schedule,archived:false,createdAt:'2026-01-01T00:00:00Z'}; }
-
-test('habit create, edit, delete and status changes persist as definitions',()=>{
- const s=memStore(); const habit=make(); writeHabits([habit],s); assert.deepEqual(readHabits(s),[habit]);
- const edited={...habit,name:'Read 30 pages'}; writeHabits([edited],s); assert.equal(readHabits(s)[0].name,'Read 30 pages');
- writeHabits([{...edited,pausedAt:'2026-03-01'}],s); assert.equal(readHabits(s)[0].pausedAt,'2026-03-01');
- writeHabits([{...edited,archived:true}],s); assert.equal(readHabits(s)[0].archived,true);
- writeHabits([],s); assert.deepEqual(readHabits(s),[]);
-});
 
 test('weekday schedule supports a single weekday and pauses scheduled days',()=>{
  const one=make({kind:'weekly',weekdays:[getDayOfWeek('2026-03-02')]});
@@ -46,9 +36,3 @@ test('dashboard overview handles completion, empty schedules, and archived habit
  const empty=dashboardHabitOverview([],[],'2026-03-02'); assert.equal(empty.percent,0); assert.equal(empty.scheduled.length,0);
 });
 
-test('LocalStorage recovery filters invalid records and deduplicates completions after refresh',()=>{
- const s=memStore(); writeHabits([make()],s); writeHabitCompletions([{habitId:'h1',date:'2026-03-02'},{habitId:'h1',date:'2026-03-02'}],s);
- assert.deepEqual(readHabits(s),[make()]); assert.equal(readHabitCompletions(s).length,1);
- s.setItem(STORAGE_KEYS.HABITS,'broken'); s.setItem(STORAGE_KEYS.HABIT_COMPLETIONS,JSON.stringify([{habitId:'',date:'2026-03-02'},{habitId:'h1',date:'2026-02-30'}]));
- assert.deepEqual(readHabits(s),[]); assert.deepEqual(readHabitCompletions(s),[]);
-});

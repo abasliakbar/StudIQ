@@ -23,7 +23,7 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
 }
 
 function StudIQApp() {
-  const { addTask, updateTask } = useStudyStore();
+  const { addTask, updateTask, dataReady, isLoading: studyLoading, syncError, isOnline, retrySync } = useStudyStore();
   const { user, loading, signOut } = useAuth();
   const recoveryFlow = isRecoveryRedirect(window.location.search, window.location.hash);
   const [activeView, setActiveView] = useState<NavView>('dashboard');
@@ -44,6 +44,7 @@ function StudIQApp() {
   if (routeDecision === 'show-auth') return <AuthView screen={authScreen ?? 'sign-in'} onChangeScreen={setAuthScreen} onBackToWorkspace={() => setAuthScreen(null)} />;
   if (routeDecision === 'redirect-app') return null;
   if (routeDecision === 'redirect-login') return <AuthView screen="sign-in" onChangeScreen={setAuthScreen} onBackToWorkspace={() => setAuthScreen(null)} />;
+  if (user && !dataReady) return <div className="grid min-h-dvh place-items-center p-6 text-center"><div>{studyLoading ? <p role="status" className="text-[var(--text-sage)]">Loading your account data…</p> : <><p role="alert" className="text-[var(--text-primary)]">{isOnline ? syncError || 'Your account data could not be loaded.' : 'You are offline. Your account data is unavailable until you reconnect.'}</p><button type="button" disabled={!isOnline} onClick={() => void retrySync()} className="qf-btn qf-btn-primary mt-4 disabled:opacity-50">Retry connection</button></>}</div></div>;
 
   return (
     <ProtectedRoute>
