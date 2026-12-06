@@ -1,16 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Check, LogIn, Trash2 } from 'lucide-react';
-import type { AuthScreen } from '../../types/study.ts';
+import { Check, LogOut, Trash2 } from 'lucide-react';
 import { useStudyStore } from '../../hooks/useStudyStore.tsx';
 import { ConfirmDialog } from '../ui/ConfirmDialog.tsx';
 import { DashboardCard } from '../ui/DashboardCard.tsx';
 import { TextField } from '../ui/FormField.tsx';
 
 interface SettingsViewProps {
-  onOpenAuth: (screen: AuthScreen) => void;
+  onSignOut: () => void;
 }
 
-export function SettingsView({ onOpenAuth }: SettingsViewProps) {
+export function SettingsView({ onSignOut }: SettingsViewProps) {
   const { profile, subjects, tasks, updateProfile, clearWorkspace } = useStudyStore();
 
   const [displayName, setDisplayName] = useState(profile.displayName);
@@ -161,29 +160,17 @@ export function SettingsView({ onOpenAuth }: SettingsViewProps) {
         <div className="space-y-6 lg:col-span-5">
           <DashboardCard
             title="Account & sync"
-            subtitle="Local-only mode"
+            subtitle="Authentication active"
           >
             <div className="space-y-4">
               <p className="text-[13px] leading-5 text-[var(--text-sage)]">
-                Your subjects, tasks, and activity stay in this browser. Sign-in and registration
-                screens are ready for cloud sync in a future release.
+                Your StudIQ account is connected. Study data remains saved in this browser; cloud data migration has not been enabled.
               </p>
 
               <div className="flex flex-wrap gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => onOpenAuth('sign-in')}
-                  className="qf-btn flex-1"
-                >
-                  <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Sign in</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onOpenAuth('sign-up')}
-                  className="qf-btn flex-1 text-[var(--accent-mint)]"
-                >
-                  Create account
+                <button type="button" onClick={onSignOut} className="qf-btn flex-1">
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Sign out</span>
                 </button>
               </div>
             </div>

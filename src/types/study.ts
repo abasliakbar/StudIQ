@@ -36,7 +36,7 @@ export type NavView =
   | 'activity'
   | 'settings';
 
-export type AuthScreen = 'sign-in' | 'sign-up' | 'forgot-password';
+export type AuthScreen = 'sign-in' | 'sign-up' | 'forgot-password' | 'update-password';
 
 export interface SubjectColorPreset {
   name: string;

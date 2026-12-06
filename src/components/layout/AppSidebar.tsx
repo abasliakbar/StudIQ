@@ -5,11 +5,11 @@ import {
   CheckCircle2,
   LayoutGrid,
   Repeat,
-  LogIn,
+  LogOut,
   Settings,
   X,
 } from 'lucide-react';
-import type { AuthScreen, NavView } from '../../types/study.ts';
+import type { NavView } from '../../types/study.ts';
 import { useStudyStore } from '../../hooks/useStudyStore.tsx';
 import { StudIQLogo } from '../ui/StudIQLogo.tsx';
 
@@ -33,7 +33,7 @@ export const SIDEBAR_NAV_ITEMS: readonly SidebarNavItem[] = [
 interface AppSidebarProps {
   activeView: NavView;
   onNavigate: (view: NavView) => void;
-  onOpenAuth: (screen: AuthScreen) => void;
+  onSignOut: () => void;
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
 }
@@ -48,7 +48,7 @@ function getInitials(name: string): string {
 export function AppSidebar({
   activeView,
   onNavigate,
-  onOpenAuth,
+  onSignOut,
   mobileOpen = false,
   onCloseMobile,
 }: AppSidebarProps) {
@@ -133,14 +133,14 @@ export function AppSidebar({
         <button
           type="button"
           onClick={() => {
-            onOpenAuth('sign-in');
+            onSignOut();
             onCloseMobile?.();
           }}
-          aria-label="Sign in"
-          title="Sign in"
+          aria-label="Sign out"
+          title="Sign out"
           className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-[var(--text-sage)] transition-colors duration-150 hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]"
         >
-          <LogIn className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
+          <LogOut className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
         </button>
       </div>
     </div>

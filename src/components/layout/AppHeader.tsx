@@ -4,14 +4,13 @@ import {
   Bell,
   CalendarClock,
   CheckCircle2,
-  LogIn,
+  LogOut,
   Menu,
   Plus,
   Settings,
-  UserPlus,
   X,
 } from 'lucide-react';
-import type { AuthScreen, NavView, Task } from '../../types/study.ts';
+import type { NavView, Task } from '../../types/study.ts';
 import { formatRelativeDue } from '../../utils/date.ts';
 import { useStudyStore } from '../../hooks/useStudyStore.tsx';
 import { StudIQLogo } from '../ui/StudIQLogo.tsx';
@@ -23,8 +22,8 @@ interface AppHeaderProps {
   onOpenMobileMenu: () => void;
   onNewTask: () => void;
   onNavigate: (view: NavView) => void;
-  onOpenAuth: (screen: AuthScreen) => void;
   onSelectTask?: (task: Task) => void;
+  onSignOut: () => void;
 }
 
 function getInitials(name: string): string {
@@ -41,8 +40,8 @@ export function AppHeader({
   onOpenMobileMenu,
   onNewTask,
   onNavigate,
-  onOpenAuth,
   onSelectTask,
+  onSignOut,
 }: AppHeaderProps) {
   const { overdueTasks, todayTasks, todayKey, profile } = useStudyStore();
   const [notifOpen, setNotifOpen] = useState(false);
@@ -290,24 +289,12 @@ export function AppHeader({
                     role="menuitem"
                     onClick={() => {
                       setAccountOpen(false);
-                      onOpenAuth('sign-in');
-                    }}
-                    className="flex w-full items-center gap-2 rounded-[8px] px-2.5 py-2 text-[13px] text-[var(--text-sage)] transition-colors duration-150 hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
-                  >
-                    <LogIn className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Sign in</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setAccountOpen(false);
-                      onOpenAuth('sign-up');
+                      onSignOut();
                     }}
                     className="flex w-full items-center gap-2 rounded-[8px] px-2.5 py-2 text-[13px] text-[var(--accent-mint)] transition-colors duration-150 hover:bg-[var(--bg-surface)]"
                   >
-                    <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Create account</span>
+                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Sign out</span>
                   </button>
                 </div>
               </div>

@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import type { AuthScreen } from '../../types/study.ts';
 import { TextField } from '../ui/FormField.tsx';
 import { ProgressRing } from '../ui/ProgressRing.tsx';
 import { StudIQLogo } from '../ui/StudIQLogo.tsx';
+import { useAuth } from '../../contexts/AuthContext.tsx';
 
 interface AuthViewProps {
   screen: AuthScreen;
@@ -26,6 +27,12 @@ export function AuthView({
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const { session, signUp, signIn, signInWithGoogle, sendPasswordReset, updatePassword, configured } = useAuth();
+
+  useEffect(() => {
+    if (session && screen !== 'update-password') onBackToWorkspace();
+  }, [session, screen, onBackToWorkspace]);
 
   const switchScreen = (next: AuthScreen) => {
     setErrors({});
@@ -42,16 +49,18 @@ export function AuthView({
       nextErrors.fullName = 'Please enter your full name.';
     }
 
-    if (!email.trim()) {
-      nextErrors.email = 'Please enter your email address.';
-    } else if (!EMAIL_RE.test(email.trim())) {
-      nextErrors.email = 'Please enter a valid email address.';
+    if (screen !== 'update-password') {
+      if (!email.trim()) {
+        nextErrors.email = 'Please enter your email address.';
+      } else if (!EMAIL_RE.test(email.trim())) {
+        nextErrors.email = 'Please enter a valid email address.';
+      }
     }
 
-    if (screen === 'sign-in' || screen === 'sign-up') {
+    if (screen === 'sign-in' || screen === 'sign-up' || screen === 'update-password') {
       if (!password) {
         nextErrors.password = 'Please enter your password.';
-      } else if (screen === 'sign-up' && password.length < 8) {
+      } else if ((screen === 'sign-up' || screen === 'update-password') && password.length < 8) {
         nextErrors.password = 'Password must be at least 8 characters.';
       }
     }
@@ -68,30 +77,40 @@ export function AuthView({
     return Object.keys(nextErrors).length === 0;
   };
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setStatusMessage(null);
     if (!validate()) return;
-
-    if (screen === 'forgot-password') {
-      setStatusMessage(
-        'Form validated. Password reset emails will be sent once cloud auth is connected.',
-      );
-      return;
-    }
-
-    setStatusMessage(
-      screen === 'sign-in'
-        ? 'Form validated. Sign-in will authenticate once cloud sync is enabled.'
-        : 'Form validated. Account creation will connect once cloud sync is enabled.',
-    );
+    if (!configured) { setErrors({ form: 'Supabase is not configured. Check VITE_SUPABASE_URL and either VITE_SUPABASE_PUBLISHABLE_KEY or VITE_SUPABASE_ANON_KEY.' }); return; }
+    setBusy(true);
+    try {
+      if (screen === 'sign-up') {
+        const result = await signUp(fullName, email.trim(), password);
+        setStatusMessage(result.needsEmailConfirmation ? 'Account created. Check your email to confirm your address, then sign in.' : 'Your account is ready.');
+      } else if (screen === 'sign-in') {
+        await signIn(email.trim(), password);
+      } else if (screen === 'forgot-password') {
+        await sendPasswordReset(email.trim());
+        setStatusMessage('If an account uses that email, a password reset link is on its way.');
+      } else {
+        await updatePassword(password);
+        window.history.replaceState({}, document.title, window.location.pathname);
+        setStatusMessage('Password updated. You can continue using StudIQ.');
+        onBackToWorkspace();
+      }
+    } catch (error) {
+      setErrors({ form: error instanceof Error ? error.message : 'Something went wrong. Please try again.' });
+    } finally { setBusy(false); }
   };
 
-  const handleGooglePreview = () => {
+  const handleGooglePreview = async () => {
     setErrors({});
-    setStatusMessage(
-      'Google OAuth is ready for cloud sync. Your local workspace remains active.',
-    );
+    if (!configured) { setErrors({ form: 'Supabase is not configured. Check VITE_SUPABASE_URL and either VITE_SUPABASE_PUBLISHABLE_KEY or VITE_SUPABASE_ANON_KEY.' }); return; }
+    setBusy(true);
+    try { await signInWithGoogle(); } catch (error) {
+      setErrors({ form: error instanceof Error ? error.message : 'Google sign-in could not start.' });
+      setBusy(false);
+    }
   };
 
   const titles: Record<AuthScreen, { heading: string; subheading: string }> = {
@@ -107,6 +126,7 @@ export function AuthView({
       heading: 'Reset your password',
       subheading: 'Enter your email address to receive a reset link.',
     },
+    'update-password': { heading: 'Choose a new password', subheading: 'Set a new password for your account.' },
   };
 
   const meta = titles[screen];
@@ -170,7 +190,7 @@ export function AuthView({
               />
             ) : null}
 
-            <TextField
+            {screen !== 'update-password' ? <TextField
               label="Email"
               name="email"
               type="email"
@@ -183,9 +203,9 @@ export function AuthView({
               }}
               error={errors.email || null}
               placeholder="you@school.edu"
-            />
+            /> : null}
 
-            {screen === 'sign-in' || screen === 'sign-up' ? (
+            {screen === 'sign-in' || screen === 'sign-up' || screen === 'update-password' ? (
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
                   <label
@@ -222,7 +242,7 @@ export function AuthView({
                     }}
                     aria-invalid={errors.password ? 'true' : undefined}
                     placeholder={
-                      screen === 'sign-up' ? 'At least 8 characters' : 'Your password'
+                      screen !== 'sign-in' ? 'At least 8 characters' : 'Your password'
                     }
                     className={`qf-inp pr-10 ${
                       errors.password ? '!border-[var(--status-danger)]' : ''
@@ -269,6 +289,7 @@ export function AuthView({
               />
             ) : null}
 
+            {errors.form ? <p role="alert" className="text-[13px] text-[var(--status-danger)]">{errors.form}</p> : null}
             {statusMessage ? (
               <div
                 role="status"
@@ -278,19 +299,20 @@ export function AuthView({
               </div>
             ) : null}
 
-            <button type="submit" className="qf-btn qf-btn-primary !h-11 w-full">
-              {screen === 'sign-in'
+            <button type="submit" disabled={busy} className="qf-btn qf-btn-primary !h-11 w-full">
+              {busy ? 'Please wait…' : screen === 'sign-in'
                 ? 'Sign in'
                 : screen === 'sign-up'
                 ? 'Create account'
-                : 'Send reset link'}
+                : screen === 'forgot-password' ? 'Send reset link' : 'Update password'}
             </button>
           </form>
 
-          {screen !== 'forgot-password' ? (
+          {screen !== 'forgot-password' && screen !== 'update-password' ? (
             <button
               type="button"
-              onClick={handleGooglePreview}
+              onClick={() => void handleGooglePreview()}
+              disabled={busy}
               className="qf-btn mt-3 !h-11 w-full"
             >
               <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
@@ -303,7 +325,7 @@ export function AuthView({
             </button>
           ) : null}
 
-          <p className="mt-5 text-center text-[13px] font-normal text-[var(--text-sage)]">
+          {screen !== 'update-password' ? <p className="mt-5 text-center text-[13px] font-normal text-[var(--text-sage)]">
             {screen === 'sign-in' ? (
               <>
                 New here?{' '}
@@ -327,7 +349,7 @@ export function AuthView({
                 </button>
               </>
             )}
-          </p>
+          </p> : null}
         </div>
       </main>
     </div>

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import type { AuthScreen, NavView, Task } from '../../types/study.ts';
+import type { NavView, Task } from '../../types/study.ts';
 import { AppHeader } from './AppHeader.tsx';
 import { AppSidebar, SIDEBAR_NAV_ITEMS } from './AppSidebar.tsx';
 
@@ -10,8 +10,8 @@ interface AppShellProps {
   onSearchSubmit: () => void;
   onNavigate: (view: NavView) => void;
   onNewTask: () => void;
-  onOpenAuth: (screen: AuthScreen) => void;
   onSelectTask?: (task: Task) => void;
+  onSignOut: () => void;
   children: ReactNode;
 }
 
@@ -24,8 +24,8 @@ export function AppShell({
   onSearchSubmit,
   onNavigate,
   onNewTask,
-  onOpenAuth,
   onSelectTask,
+  onSignOut,
   children,
 }: AppShellProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -43,7 +43,7 @@ export function AppShell({
       <AppSidebar
         activeView={activeView}
         onNavigate={onNavigate}
-        onOpenAuth={onOpenAuth}
+        onSignOut={onSignOut}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
@@ -56,8 +56,8 @@ export function AppShell({
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
           onNewTask={onNewTask}
           onNavigate={onNavigate}
-          onOpenAuth={onOpenAuth}
           onSelectTask={onSelectTask}
+        onSignOut={onSignOut}
         />
 
         <main
