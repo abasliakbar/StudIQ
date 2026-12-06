@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 import { isSupabaseConfigured, supabase } from '../services/supabase.ts';
-import { isSupabaseAuthCallback } from '../utils/authRouting.ts';
+import { hasSupabaseSessionHash, isSupabaseAuthCallback } from '../utils/authRouting.ts';
 
 interface AuthContextValue {
   session: Session | null;
@@ -23,6 +23,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const authEventObserved = useRef(false);
 
+  const cleanSessionHash = () => {
+    if (typeof window === 'undefined' || !hasSupabaseSessionHash(window.location.hash)) return;
+    window.history.replaceState(window.history.state, document.title, `${window.location.pathname}${window.location.search}`);
+  };
+
   useEffect(() => {
     let active = true;
     const callbackPending = typeof window !== 'undefined'
@@ -32,6 +37,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Do not let an older INITIAL_SESSION snapshot replace a newer SIGNED_IN event.
         if (event === 'INITIAL_SESSION' && authEventObserved.current) return;
         setSession(nextSession);
+        if (nextSession) cleanSessionHash();
         if (event !== 'INITIAL_SESSION') authEventObserved.current = true;
         // A null INITIAL_SESSION can arrive while a PKCE/hash callback is still being handled.
         if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'TOKEN_REFRESHED'
@@ -43,7 +49,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void supabase.auth.getSession().then(({ data, error }) => {
       if (!active) return;
       if (error) console.error('Unable to restore Supabase session', error);
-      if (!authEventObserved.current) setSession(data.session);
+      if (!authEventObserved.current) {
+        setSession(data.session);
+        if (data.session) cleanSessionHash();
+      }
       setLoading(false);
     });
     return () => { active = false; subscription.unsubscribe(); };

@@ -19,3 +19,8 @@ export function isSupabaseAuthCallback(search: string, hash: string): boolean {
   return query.has('code') || query.has('error')
     || fragment.has('access_token') || fragment.has('refresh_token') || fragment.has('error');
 }
+
+export function hasSupabaseSessionHash(hash: string): boolean {
+  const fragment = new URLSearchParams(hash.replace(/^#/, ''));
+  return fragment.has('access_token') || fragment.has('refresh_token');
+}

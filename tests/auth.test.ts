@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isRecoveryRedirect, isSupabaseAuthCallback, resolveAuthRoute } from '../src/utils/authRouting.ts';
+import { hasSupabaseSessionHash, isRecoveryRedirect, isSupabaseAuthCallback, resolveAuthRoute } from '../src/utils/authRouting.ts';
 
 test('protected routes wait for restored session before choosing a destination', () => {
   assert.equal(resolveAuthRoute('loading', false), 'loading');
@@ -23,6 +23,8 @@ test('password recovery redirects are recognized from query and fragment URLs', 
 test('OAuth callbacks remain in the loading route while Supabase exchanges callback credentials', () => {
   assert.equal(isSupabaseAuthCallback('?code=pkce-code', ''), true);
   assert.equal(isSupabaseAuthCallback('', '#access_token=access&refresh_token=refresh'), true);
+  assert.equal(hasSupabaseSessionHash('#access_token=access&refresh_token=refresh'), true);
+  assert.equal(hasSupabaseSessionHash('#section=tasks'), false);
   assert.equal(isSupabaseAuthCallback('?error=access_denied', ''), true);
   assert.equal(isSupabaseAuthCallback('', ''), false);
   assert.equal(resolveAuthRoute('loading', false), 'loading');
